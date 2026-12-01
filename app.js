@@ -132,16 +132,7 @@ function isDone(d) {
   if (all.every(id => r.done[id])) return true;
   return !!r.done.cards && LISTEN.some(id => r.done[id]);
 }
-function streak() {
-  let d = today(), n = 0;
-  if (!isDone(d)) d = addDays(d, -1);
-  while (d >= START) {
-    if (isDone(d)) n++;
-    else if (dow(d) !== 0) break;
-    d = addDays(d, -1);
-  }
-  return n;
-}
+function streak() { const td = today(); return streakFrom(isDone(td) ? td : addDays(td, -1)); }
 function checkRecovery() {
   const td = today();
   if (td <= addDays(START, 1)) return;
@@ -153,7 +144,7 @@ function checkRecovery() {
     S.recovery = { from: td, to: addDays(td, 6) }; save();
   }
 }
-function setDone(id, v = true, d = today()) { dayRec(d).done[id] = v; save(); }
+function setDone(id, v = true, d = today()) { const was = !!peekDay(d).done[id]; dayRec(d).done[id] = v; save(); if (v && !was && d === today()) { awardTask(id); ui.justDone = id; } }
 
 // ---------- Cartes (répétition espacée) ----------
 const log = d => (S.cardLog[d] ||= { rev: 0, new: 0 });
@@ -385,14 +376,17 @@ let VOCALS = [];
 idb.all().then(v => { VOCALS = v.sort((a, b) => a.ts - b.ts); if (ui.tab === 'practice' || ui.tab === 'today') render(); }).catch(() => {});
 
 // ---------- UI state ----------
-const ui = { tab: 'today', sub: { practice: 'drill', plan: 'program', progress: 'balance' }, review: null, drill: null, cardQ: '', openMonth: null, openQ: null, rec: null };
+const ui = { tab: 'today', sub: { practice: 'games', plan: 'journey', progress: 'calendar' }, review: null, drill: null, cardQ: '', openMonth: null, openQ: null, rec: null };
 let timer = null;
 
 // ---------- Render ----------
 function render() {
   checkRecovery();
   const v = { today: vToday, cards: vCards, chat: vChat, practice: vPractice, plan: vPlan, progress: vProgress }[ui.tab]();
+  document.documentElement.style.setProperty('--accent', journeyOf(monthOf(today()).id).color);
   $('#app').innerHTML = v + tabbar();
+  ui.justDone = null; if (ui.review) ui.review.flipAnim = false;
+  setTimeout(checkStreakCelebration, 400);
   document.body.dataset.tab = ui.tab;
   if (ui.review) document.body.dataset.review = '1'; else delete document.body.dataset.review;
   renderTimer();
@@ -425,7 +419,7 @@ function vToday() {
     const [title, sub] = tTask(id), x = TASKS[id], done = !!rec.done[id];
     let extra = '';
     if (id === 'cards') extra = ` · ${nDue + nNew}`;
-    return `<li class="task ${done ? 'done' : ''}">
+    return `<li class="task ${done ? 'done' : ''} ${ui.justDone === id ? 'pop' : ''}">
       <button class="check" data-a="toggle" data-v="${id}" aria-label="Fait">${I.check}</button>
       <button class="t-main" data-a="${x.go ? 'go' : x.min ? 'timer' : 'toggle'}" data-v="${id}"><div class="t-title">${esc(title)}${extra}</div><div class="t-sub">${esc(id === 'shadowing' && S.shadow[wk] ? S.shadow[wk] : sub)}</div></button>
       ${x.min ? `<button class="dur" data-a="timer" data-v="${id}">${I.play}${x.min} min</button>` : ''}
@@ -437,16 +431,13 @@ function vToday() {
     <div>
       <p class="lead cap">${esc(dateStr)}</p>
       <h1>${hello},<br>${esc(S.settings.name)}</h1>
-      <span class="pill-sage">${langStage() >= 1 ? 'Mes' : 'Mois'} ${m.id} · ${esc(langStage() >= 2 ? m.es : m.fr)}</span>
+      <span class="pill-sage">${journeyOf(m.id).flag} ${langStage() >= 1 ? 'Mes' : 'Mois'} ${m.id} · ${esc(langStage() >= 2 ? m.es : m.fr)}</span>
     </div>`) + `
   <div class="desk-grid"><div class="col">
   <section class="sheet">
-    <div class="stats">
-      <div class="stat"><b>${streak()}</b><span>${t('streak')}</span></div>
-      <div class="stat"><b>${nDue + nNew}</b><span>${t('due')}</span></div>
-      <div class="stat"><b>${vocMonth}</b><span>${t('vocals')}</span></div>
-    </div>
-    <div class="progress gap-l"><i style="width:${Math.min(100, dayN / total * 100).toFixed(1)}%"></i></div>
+    ${vGameBar()}
+    <div class="mini-stats"><span><b>${nDue + nNew}</b> ${t('due')}</span><span><b>${vocMonth}</b> ${t('vocals')}</span><span><b>${fmtMin(minutesOf(td))}</b> ${langStage() >= 2 ? 'hoy' : 'aujourd\'hui'}</span></div>
+    ${journeyTeaser()}
     ${td < START ? `<div class="banner gap-l">${t('start_tomorrow')}</div>` : ''}
     ${p.kind === 'recovery' ? `<div class="banner warn gap-l">${t('recovery')}<div><button class="btn sm ghost" style="margin-top:10px" data-a="dismissRecovery">${t('ignore')}</button></div></div>` : ''}
     ${dueCards().length > 100 ? `<div class="banner warn gap-l">${t('backlog')}</div>` : ''}
@@ -469,6 +460,7 @@ function vToday() {
       <ul class="tasks">${p.pm.map(taskRow).join('')}</ul>
     </div>
   </section>
+  ${vChallenge()}
   ${hasKey() ? `<section class="block">
     <div class="row between"><h3 style="margin:0">✨ ${langStage() >= 1 ? 'Consejo del día' : 'Conseil du jour'}</h3>${aiS().tips[td] ? `<button class="btn sm ghost" data-a="aiTip">${langStage() >= 2 ? 'Otro' : 'Autre'}</button>` : ''}</div>
     ${aiS().tips[td] ? `<div class="gap-l">${aiS().tips[td].map(x => `<div class="list-item">${esc(x)}</div>`).join('')}</div>` : `<p class="small muted">${langStage() >= 2 ? 'Claude analiza tus datos y te da 3 consejos para hoy.' : 'Claude regarde tes statistiques et te donne 3 conseils pour aujourd\'hui.'}</p><button class="btn sage" data-a="aiTip">✨ ${langStage() >= 2 ? 'Ver mis consejos' : 'Voir mes conseils'}</button>`}
@@ -546,12 +538,12 @@ function vReview() {
       <div class="chips">${modes.map(([k, l]) => `<button class="chip ${mode === k ? 'on' : ''}" data-a="cardMode" data-v="${k}">${l}</button>`).join('')}</div>
       <div class="chips">${dirs.map(([k, l]) => `<button class="chip ${st.cardDir === k ? 'on' : ''}" data-a="cardDir" data-v="${k}">${l}</button>`).join('')}</div>
     </div>
-    <div class="fc">
-      <div><p class="eyebrow">${toEs ? 'Français' : 'Español'}</p><div class="front">${esc(q)}</div>
+    <div class="fc ${r.flipAnim ? 'flip-anim' : ''}">
+      <div><p class="eyebrow">${toEs ? 'Français' : 'Español'}</p><div class="front tr" data-lang="${toEs ? 'fr' : 'es'}">${esc(q)}</div>
       ${!toEs && !r.flip ? `<button class="btn ghost sm" style="margin-top:10px" data-a="speak" data-v="${esc(c.es)}">${I.speak} Escuchar</button>` : ''}
       ${r.flip ? (res ? `<div class="check-res v-${res.verdict}"><b>${VERDICT()[res.verdict]}</b>${res.verdict === 'ok' && !res.accentsOk ? `<div class="small">${L ? 'Ojo con los acentos.' : 'Attention aux accents.'}</div>` : ''}
           <div class="small" style="margin-top:6px;opacity:.75">${L ? 'Tu respuesta' : 'Ta réponse'} : ${esc(r.typed || '—')}</div></div>
-          <div class="back">${res.html}</div>` : `<div class="back">${esc(a)}</div>`) : ''}</div>
+          <div class="back tr" data-lang="${toEs ? 'es' : 'fr'}">${res.html}</div>` : `<div class="back tr" data-lang="${toEs ? 'es' : 'fr'}">${esc(a)}</div>`) : ''}</div>
       ${!r.flip && mode !== 'oral' ? `<div class="gap-l">
           <div class="row"><input type="text" id="ansIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${toEs ? 'Escribe en español…' : 'Écris en français…'}" value="${esc(r.typed || '')}">
           ${canListen ? `<button class="icon-btn ${ui.listening ? 'rec-live' : ''}" data-a="listenCard">${I.mic}</button>` : ''}</div>
@@ -573,8 +565,8 @@ function vReview() {
 // ----- Pratique -----
 function vPractice() {
   const sub = ui.sub.practice;
-  const seg = `<div class="seg">${[['drill', t('drill')], ['vocal', t('vocal')], ['writing', t('writing')], ['intensive', t('intensive')]].map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" data-a="sub" data-v="practice:${k}">${l}</button>`).join('')}</div>`;
-  const body = { drill: vDrill, vocal: vVocal, writing: vWriting, intensive: vIntensive }[sub]();
+  const seg = `<div class="seg">${[['games', langStage() >= 1 ? 'Juegos' : 'Jeux'], ['drill', t('drill')], ['vocal', t('vocal')], ['writing', t('writing')], ['intensive', t('intensive')]].map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" data-a="sub" data-v="practice:${k}">${l}</button>`).join('')}</div>`;
+  const body = { games: vGames, drill: vDrill, vocal: vVocal, writing: vWriting, intensive: vIntensive }[sub]();
   return hero('img/verbs.jpg', `${topbar()}<div><h1>${t('tab_practice')}</h1><p class="lead">${langStage() >= 3 ? 'Producir cada semana. Entender sin producir no te lleva al B1.' : 'Produire chaque semaine. Comprendre sans produire ne fait pas passer au B1.'}</p></div>`, 'small') + `<section class="sheet">${seg}${body}</section>`;
 }
 function newDrill() {
@@ -603,8 +595,8 @@ function vDrill() {
   <div class="chips" style="margin-bottom:16px">${allT.map(x => `<button class="chip ${d.tenses.includes(x) ? 'on' : ''}" data-a="drillTense" data-v="${x}">${TENSES[x].label}</button>`).join('')}</div>
   <div class="soft" style="padding:20px">
     <div class="row between"><span class="tag">${TENSES[d.tense].label} · ${esc(v[2])}</span><div class="dots">${[0, 1, 2, 3, 4].map(i => `<i class="${i < d.n % 5 || (d.n && d.n % 5 === 0) ? 'on' : ''}"></i>`).join('')}</div></div>
-    <p class="drill-src" style="margin:16px 0 0">${src}</p>
-    <div class="drill-q">${d.shown ? esc(s.a) : s.q}</div>
+    <p class="drill-src tr" data-lang="es" style="margin:16px 0 0">${src}</p>
+    <div class="drill-q tr" data-lang="es">${d.shown ? esc(s.a) : s.q}</div>
     <p class="small muted" style="margin:0">${t('drill_hint')}</p>
   </div>
   ${d.shown && d.res ? `<div class="check-res v-${d.res.verdict} gap-l"><b>${VERDICT()[d.res.verdict]}</b>${d.res.verdict === 'ok' && d.res.accentsOk === false ? `<div class="small">${langStage() >= 2 ? 'Ojo con el acento' : 'Attention à l\'accent'} : <b>${esc(conj(d.inf, d.tense, d.p))}</b></div>` : ''}<div class="small" style="margin-top:4px;opacity:.75">${langStage() >= 2 ? 'Tu respuesta' : 'Ta réponse'} : ${esc(d.said || '—')}</div></div>` : ''}
@@ -635,6 +627,8 @@ function vVocal() {
   ${r && canListen && S.settings.transcribe !== false ? `<div class="soft gap-l"><p class="eyebrow">${langStage() >= 2 ? 'Transcripción en vivo' : 'Transcription en direct'}</p><div id="liveTx" style="min-height:44px">${esc((r.tx.text || []).join(' '))}</div></div>` : ''}
   ${(() => { const w = VOCALS.filter(v => v.wpm); if (w.length < 2) return ''; const f = w[0], l = w[w.length - 1]; return `<div class="stats gap-l"><div class="stat"><b>${l.nw}</b><span>${langStage() >= 2 ? 'palabras (último)' : 'mots (dernier)'}</span></div><div class="stat"><b>${l.wpm}</b><span>${langStage() >= 2 ? 'palabras/min' : 'mots/min'}</span></div><div class="stat"><b>${l.wpm - f.wpm >= 0 ? '+' : ''}${l.wpm - f.wpm}</b><span>${langStage() >= 2 ? 'vs. el primero' : 'vs. le premier'}</span></div></div>`; })()}
   ${first ? `<hr class="sep"><div class="soft"><p class="eyebrow">${langStage() >= 2 ? 'Audio 0 · para comparar en mayo' : 'Vocal 0 · à comparer en mai'}</p><div class="row"><span class="grow small">${esc(first.date)} · ${fmt(first.dur)}</span><button class="btn sm ghost" data-a="play" data-v="${first.id}">${I.play}</button></div></div>` : ''}
+  <hr class="sep">
+  ${vBeforeAfter()}
   <hr class="sep">
   <h3>${t('my_vocals')}</h3>
   ${Object.keys(byMonth).length ? Object.keys(byMonth).sort((a, b) => b - a).map(k => `<p class="eyebrow gap-l">${langStage() >= 1 ? 'Mes' : 'Mois'} ${k} · ${byMonth[k].length}</p>${byMonth[k].slice().reverse().map((v, i, arr) => `
@@ -688,10 +682,10 @@ function wordDiff(mine, ref) {
 // ----- Programme -----
 function vPlan() {
   const sub = ui.sub.plan;
-  const seg = `<div class="seg">${[['program', t('program')], ['apply', t('applications')], ['res', t('resources')]].map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" data-a="sub" data-v="plan:${k}">${l}</button>`).join('')}</div>`;
+  const seg = `<div class="seg">${[['journey', langStage() >= 1 ? 'Viaje' : 'Voyage'], ['program', t('program')], ['apply', t('applications')], ['res', t('resources')]].map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" data-a="sub" data-v="plan:${k}">${l}</button>`).join('')}</div>`;
   const m = monthOf(today());
   return hero(m.img, `${topbar(`<span class="chip-white">A2 → B1</span>`)}<div><h1>${sub === 'apply' ? 'VIA · PVT' : langStage() >= 1 ? 'Seis meses' : 'Six mois'}</h1><p class="lead">${langStage() >= 3 ? 'Una entrevista de 20 min, un correo profesional, un colega nativo a velocidad normal.' : 'Un entretien de 20 min, un mail pro correct, un collègue natif à vitesse normale.'}</p></div>`, 'small') +
-    `<section class="sheet">${seg}${{ program: vProgram, apply: vApply, res: vRes }[sub]()}</section>`;
+    `<section class="sheet">${seg}${{ journey: vJourney, program: vProgram, apply: vApply, res: vRes }[sub]()}</section>`;
 }
 function vProgram() {
   const cur = monthOf(today()).id;
@@ -703,7 +697,7 @@ function vProgram() {
         <h3>${esc(langStage() >= 2 ? m.es : m.fr)}</h3>
       </button>
       ${open === m.id ? `<div class="body">
-        <dl class="kv"><dt>Grammaire</dt><dd>${esc(m.grammar)}</dd><dt>Vocabulaire</dt><dd>${esc(m.vocab)}</dd><dt>Oral</dt><dd>${esc(m.oral)}</dd><dt>Candidatures</dt><dd>${esc(m.cand)}</dd></dl>
+        <dl class="kv tr" data-lang="fr"><dt>Grammaire</dt><dd>${esc(m.grammar)}</dd><dt>Vocabulaire</dt><dd>${esc(m.vocab)}</dd><dt>Oral</dt><dd>${esc(m.oral)}</dd><dt>Candidatures</dt><dd>${esc(m.cand)}</dd></dl>
         <div class="dark gap-l" style="padding:16px"><p class="eyebrow">${t('milestone')}</p><p style="margin:0 0 12px;font-weight:600">${esc(m.jalon)}</p><button class="btn sm ${S.milestones[m.id] ? 'sage' : ''}" data-a="milestone" data-v="${m.id}">${S.milestones[m.id] ? '✓ ' + t('done_word') : t('mark_done')}</button></div>
       </div>` : ''}
     </div>`).join('')}</div>
@@ -752,9 +746,9 @@ function vRes() {
 // ----- Suivi -----
 function vProgress() {
   const sub = ui.sub.progress;
-  const seg = `<div class="seg">${[['balance', t('balance')], ['eval', t('evaluation')], ['errors', t('errors')], ['settings', t('settings')]].map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" data-a="sub" data-v="progress:${k}">${l}</button>`).join('')}</div>`;
+  const seg = `<div class="seg">${[['calendar', langStage() >= 1 ? 'Calendario' : 'Calendrier'], ['balance', t('balance')], ['eval', t('evaluation')], ['errors', t('errors')], ['settings', t('settings')]].map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" data-a="sub" data-v="progress:${k}">${l}</button>`).join('')}</div>`;
   return hero('img/m4.jpg', `${topbar()}<div><h1>${t('tab_progress')}</h1><p class="lead">${langStage() >= 3 ? 'B1 alcanzado cuando todo está en 3 o más.' : 'B1 atteint quand tout est à 3 ou plus.'}</p></div>`, 'small') +
-    `<section class="sheet">${seg}${{ balance: vBalance, eval: vEval, errors: vErrors, settings: vSettings }[sub]()}</section>`;
+    `<section class="sheet">${seg}${{ calendar: vCalendar, balance: vBalance, eval: vEval, errors: vErrors, settings: vSettings }[sub]()}</section>`;
 }
 function weekStats(wk) {
   let days = 0, added = 0, voc = 0;
@@ -832,6 +826,7 @@ function vSettings() {
       <option value="auto" ${s.lang === 'auto' ? 'selected' : ''}>Progressive (FR en déc. → ES dès mars)</option>
       <option value="fr" ${s.lang === 'fr' ? 'selected' : ''}>Toujours en français</option>
       <option value="es" ${s.lang === 'es' ? 'selected' : ''}>Siempre en español</option></select></label>
+    <label class="field"><span>Objectif quotidien</span><select data-in="set:dailyGoal">${[[30, 'Tranquille · 30 XP'], [60, 'Normal · 60 XP'], [100, 'Sérieux · 100 XP'], [150, 'Intense · 150 XP']].map(([v, l]) => `<option value="${v}" ${+(s.dailyGoal || 60) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="field"><span>Nouvelles cartes par jour</span><input type="number" min="0" max="40" data-in="set:newPerDay" value="${s.newPerDay}"></label>
     <label class="field"><span>Transcription des vocaux (reconnaissance vocale)</span><select data-in="set:transcribe"><option value="on" ${s.transcribe !== false ? 'selected' : ''}>Activée${canListen ? '' : ' (indisponible sur ce navigateur)'}</option><option value="off" ${s.transcribe === false ? 'selected' : ''}>Désactivée</option></select></label>
     <label class="field"><span>Thème</span><select data-in="set:theme"><option value="auto" ${s.theme === 'auto' ? 'selected' : ''}>Automatique</option><option value="light" ${s.theme === 'light' ? 'selected' : ''}>Clair</option><option value="dark" ${s.theme === 'dark' ? 'selected' : ''}>Sombre</option></select></label>
@@ -899,7 +894,7 @@ function convoModal() {
 let ctx;
 function beep() { try { ctx ||= new (window.AudioContext || window.webkitAudioContext)(); const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.2, ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .6); o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + .6); } catch (e) {} }
 function startTimer(id, sec, label) {
-  timer = { id, end: Date.now() + sec * 1000, label, paused: null };
+  timer = { id, end: Date.now() + sec * 1000, label, paused: null, total: sec };
   beep(); renderTimer();
 }
 function renderTimer() {
@@ -912,7 +907,7 @@ function renderTimer() {
 setInterval(() => {
   if (!timer || timer.paused != null) return;
   if (Date.now() >= timer.end) {
-    const id = timer.id; timer = null; beep(); navigator.vibrate?.([200, 100, 200]);
+    const id = timer.id; addTime(id, timer.total); timer = null; beep(); navigator.vibrate?.([200, 100, 200]);
     if (id && TASKS[id]) { setDone(id); toast('✓ ' + tTask(id)[0]); }
     render(); return;
   }
@@ -962,7 +957,7 @@ function recFinish() {
     const mime = r.mr?.mimeType || '';
     const v = { id: uid(), date: today(), ts: Date.now(), dur, mime, blob: r.chunks.length ? new Blob(r.chunks, { type: mime }) : null, words: [], tx: txt, nw, wpm: nw ? Math.round(nw / (dur / 60)) : 0 };
     try { await idb.put(v); VOCALS.push(v); } catch (e) { toast('Erreur de sauvegarde'); }
-    setDone('vocal'); render();
+    setDone('vocal'); render(); addXP(15, 'Vocal');
     const noTx = r.wantTx && !txt;
     modal(`${noTx ? `<div class="banner warn" style="margin-bottom:14px">Aucun texte n'a été transcrit. ${isIOS() && vocalMode() === 'both' ? 'Sur iPhone, l\'audio et la transcription se gênent souvent : essaie le mode <b>« Texte seul »</b>.' : 'Regarde le journal dans Suivi → Réglages → Voix.'}</div>` : ''}
       <h3>${t('missing_words')}</h3><p class="small muted">${langStage() >= 3 ? 'Irán a «Por convertir en tarjetas».' : 'Ils iront dans « À transformer en cartes » pour demain.'}</p>
@@ -982,12 +977,12 @@ function play(id) {
 const A = {
   tab: v => { ui.tab = v; ui.review = null; window.scrollTo(0, 0); },
   sub: v => { const [tab, s] = v.split(':'); ui.sub[tab] = s; },
-  toggle: v => { const r = dayRec(today()); r.done[v] = !r.done[v]; save(); },
+  toggle: v => { const r = dayRec(today()); r.done[v] = !r.done[v]; save(); if (r.done[v]) { awardTask(v); ui.justDone = v; } },
   mode: v => { dayRec(today()).mode = v; save(); },
   dismissRecovery: () => { S.recovery = { dismissed: today() }; save(); },
   timer: v => { startTimer(v, TASKS[v].min * 60, tTask(v)[0]); return false; },
   timerPause: () => { if (timer.paused != null) { timer.end = Date.now() + timer.paused * 1000; timer.paused = null; } else timer.paused = Math.max(0, Math.round((timer.end - Date.now()) / 1000)); renderTimer(); return false; },
-  timerStop: () => { timer = null; renderTimer(); return false; },
+  timerStop: () => { if (timer?.id) { const left = timer.paused ?? Math.max(0, (timer.end - Date.now()) / 1000); addTime(timer.id, timer.total - left); } timer = null; renderTimer(); return false; },
   go: v => {
     const g = TASKS[v].go;
     if (g === 'cards') { ui.tab = 'cards'; A.startReview(); }
@@ -998,14 +993,14 @@ const A = {
     else if (g === 'convo') { convoModal(); return false; }
     window.scrollTo(0, 0);
   },
-  milestone: v => { S.milestones[v] = !S.milestones[v]; save(); },
+  milestone: v => { S.milestones[v] = !S.milestones[v]; save(); if (S.milestones[v] && !gS().stamps[v]) { gS().stamps[v] = today(); addXP(100); queueCelebrate({ type: 'stamp', id: +v }); } },
   rodage: v => { S.rodage[v] = !S.rodage[v]; save(); },
   startReview: () => {
     const q = [...shuffle(dueCards()), ...newCards()];
     if (!q.length) { toast(t('nothing_due')); setDone('cards'); return; }
     ui.review = { queue: q, i: 0, flip: false, count: 0 };
   },
-  flip: () => { ui.review.flip = true; },
+  flip: () => { ui.review.flip = true; ui.review.flipAnim = true; },
   cardMode: v => { S.settings.cardMode = v; save(); },
   cardDir: v => { S.settings.cardDir = v; if (ui.review?.dirs) delete ui.review.dirs[ui.review.i]; save(); },
   checkCard: () => { const r = ui.review; r.typed = $('#ansIn')?.value || ''; if (!r.typed.trim()) { toast(langStage() >= 2 ? 'Escribe tu respuesta' : 'Écris ta réponse'); return false; } gradeCard(r); },
@@ -1031,11 +1026,13 @@ const A = {
     return false;
   },
   rate: v => {
-    const r = ui.review, c = r.queue[r.i], q = +v;
+    const r = ui.review, c = r.queue[r.i], q = +v, wasNew = !c.due;
     rateCard(c, q); r.count++;
+    if (q >= 2) r.good = (r.good || 0) + 1;
+    const gain = q === 0 ? 1 : wasNew ? 3 : 2; r.xp = (r.xp || 0) + gain; addXP(gain);
     if (q === 0) r.queue.push(c);
     r.i++; r.flip = false; r.res = null; r.typed = ''; r.ai = null;
-    if (r.i >= r.queue.length) setDone('cards');
+    if (r.i >= r.queue.length) { setDone('cards'); queueCelebrate({ type: 'session', n: r.count, pct: Math.round((r.good || 0) / Math.max(1, r.count) * 100), xp: r.xp }); }
   },
   endReview: () => { ui.review = null; },
   speak: v => { speak(v); return false; },
@@ -1053,7 +1050,7 @@ const A = {
   close: () => { closeModal(); return false; },
   drillTense: v => { const d = ui.drill; d.tenses = d.tenses.includes(v) ? d.tenses.filter(x => x !== v) : [...d.tenses, v]; if (!d.tenses.length) d.tenses = [v]; newDrill(); },
   drillShow: () => { ui.drill.shown = true; },
-  drillNext: () => { ui.drill.n++; if (ui.drill.n === 5) { setDone('drill'); toast('✓ 5/5'); } newDrill(); },
+  drillNext: () => { addXP(2); ui.drill.n++; if (ui.drill.n === 5) { setDone('drill'); toast('✓ 5/5'); } newDrill(); },
   drillTable: () => { ui.drill.table = !ui.drill.table; },
   recStart: () => { recStart(); return false; },
   recStop: () => { recFinish(); return false; },
@@ -1071,7 +1068,7 @@ const A = {
     const x = S.intensive; if (!x.ref.trim()) { toast(langStage() >= 2 ? 'Pega la transcripción oficial' : 'Colle la transcription officielle'); return false; }
     const r = wordDiff(x.mine, x.ref);
     x.result = `<div class="soft"><p class="eyebrow">${r.pct}% ${t('caught')}</p><div class="diff">${r.html}</div></div>`;
-    setDone('intensive'); save();
+    setDone('intensive'); save(); addXP(10, 'Écoute');
   },
   intClear: () => { S.intensive = { src: '', mine: '', ref: '' }; save(); },
   openMonth: v => { ui.openMonth = ui.openMonth === +v ? 0 : +v; },
@@ -1116,7 +1113,7 @@ const A = {
   reset: () => { if (confirm('Tout effacer (cartes, suivi, réglages) ? Les vocaux restent.')) { localStorage.removeItem(KEY); location.reload(); } return false; }
 };
 
-Object.assign(A, window.AI_ACTIONS || {}, window.SYNC_ACTIONS || {});
+Object.assign(A, window.AI_ACTIONS || {}, window.SYNC_ACTIONS || {}, window.GAME_ACTIONS || {});
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]'); if (!el) return;
   const fn = A[el.dataset.a]; if (!fn) return;
@@ -1133,6 +1130,7 @@ document.addEventListener('input', e => {
   else if (k.startsWith('ans:')) S.answers[k.slice(4)] = v;
   else if (k.startsWith('bal:')) { const wk = weekKey(today()); (S.weekly[wk] ||= { a: [] }).a[+k.slice(4)] = v; }
   else if (k === 'convoTheme') S.convoTheme[weekKey(today())] = v;
+  else if (k === 'chal') { const c = gS().challenge[today()]; if (c) c.answer = v; }
   else if (k.startsWith('ai:')) { const f = k.slice(3); aiS()[f] = f === 'limit' ? Math.max(0, +v || 0) : v; save(); return; }
   else if (k.startsWith('write:')) { (S.writing ||= { topic: '', text: '' })[k.slice(6)] = v; const wc = $('#wc'); if (wc && k === 'write:text') wc.textContent = v.trim().split(/\s+/).filter(Boolean).length; }
   else if (k.startsWith('set:')) { const f = k.slice(4); S.settings[f] = f === 'newPerDay' ? Math.max(0, +v || 0) : f === 'transcribe' ? v === 'on' : v; save(); if (f === 'voice') pickVoice(); if (e.target.tagName === 'SELECT') render(); return; }
@@ -1173,6 +1171,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); if (S.sync?.token) syncNow(); });
 window.addEventListener('online', () => { if (S.sync?.token) syncNow(); });
 
+updateJokers();
 render();
 if (S.sync?.token) setTimeout(() => syncNow(), 600);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

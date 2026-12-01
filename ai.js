@@ -108,6 +108,7 @@ const CHAT_MODES = {
   mes: { fr: 'Thème du mois', es: 'Tema del mes', p: () => { const c = monthCtx(); return `Tema de la semana: «${c.theme}». Haz preguntas que le obliguen a usar: ${c.tenses}. Gramática del mes: ${c.m.grammar}`; } },
   entrevista: { fr: 'Entretien', es: 'Entrevista', p: () => `Eres reclutador/a de una agencia receptiva de turismo o de un servicio de cooperación francés (VIA) en América Latina. Haces una entrevista de trabajo realista de unos 15 minutos, una pregunta a la vez, con repreguntas naturales. Usa estas preguntas clásicas en un orden lógico: ${QUESTIONS.join(' | ')}. Trátalo de usted si es una embajada, de tú si es una agencia: elige al principio y mantente.` },
   cliente: { fr: 'Client d\'agence', es: 'Cliente', p: () => 'Juego de rol: tú eres un cliente o turista que contacta una agencia receptiva en Cusco (Perú); Matis es el agente que te atiende. Plantea una situación realista (reserva de excursión, cambio de fecha, problema con el hotel, pregunta sobre la altura) y reacciona a sus respuestas. Trátalo de usted.' },
+  viaje: { fr: 'Voyage à Cusco', es: 'Viaje a Cusco', p: () => 'Juego de rol en 5 escenas seguidas: un día de Matis en Cusco. Escena 1: llegada al aeropuerto y control de migración. Escena 2: check-in en el hotel (hay un problema con la reserva). Escena 3: comprar el boleto para el tren a Machu Picchu. Escena 4: almuerzo en un restaurante local (pedir, preguntar, pagar). Escena 5: en la agencia receptiva, una reunión informal sobre un posible trabajo. Interpreta a cada personaje (agente, recepcionista, vendedor, mesero, gerente). Anuncia cada escena al empezarla con «— Escena N: título —». Pasa a la siguiente cuando la situación esté resuelta (unos 4 o 5 intercambios). Al terminar la escena 5, felicítalo.' },
   debate: { fr: 'Débat', es: 'Debate', p: () => 'Propón un tema de debate sencillo (fútbol moderno, VAR, turismo masivo, redes sociales, viajar solo) y defiende con amabilidad la postura contraria a la suya para que argumente con creo que, me parece que, sin embargo, además, por eso.' }
 };
 function chatSystem(mode) {
@@ -133,7 +134,7 @@ function vChat() {
   return head + `<section class="sheet">
     <div class="chips" style="margin-bottom:14px">${Object.entries(CHAT_MODES).map(([k, v]) => `<button class="chip ${ch.mode === k ? 'on' : ''}" data-a="chatMode" data-v="${k}">${L ? v.es : v.fr}</button>`).join('')}</div>
     <div id="chatList" class="chat">
-      ${msgs.length ? msgs.map((x, i) => `<div class="bubble ${x.role === 'user' ? 'me' : 'ai'}">${esc(x.content)}${x.role === 'assistant' ? `<button class="bub-speak" data-a="speak" data-v="${esc(x.content)}" aria-label="Écouter">${I.speak}</button>` : ''}</div>`).join('')
+      ${msgs.length ? msgs.map((x, i) => `<div class="bubble ${x.role === 'user' ? 'me' : 'ai'} tr" data-lang="es">${esc(x.content)}${x.role === 'assistant' ? `<button class="bub-speak" data-a="speak" data-v="${esc(x.content)}" aria-label="Écouter">${I.speak}</button>` : ''}</div>`).join('')
         : `<div class="empty">${L ? 'Pulsa «Empezar»: Claude abre la conversación.' : 'Touche « Commencer » : Claude lance la conversation.'}</div>`}
       ${chatBusy ? `<div class="bubble ai" id="liveBubble">${esc(chatLive) || '<span class="dots-typing"><i></i><i></i><i></i></span>'}</div>` : ''}
     </div>
@@ -201,11 +202,11 @@ function showCorrection(res, opts = {}) {
   const errs = res.errores || [], cards = res.tarjetas || [];
   modal(`<div class="row between" style="margin-bottom:6px"><h3 style="margin:0">✨ Correction</h3><button class="icon-btn" data-a="close">${I.x}</button></div>
     <div class="row wrap" style="gap:6px;margin-bottom:12px"><span class="st s2">Niveau estimé : ${esc(res.nivel)}</span>${errs.length ? `<span class="st s1">${errs.length} erreur${errs.length > 1 ? 's' : ''}</span>` : '<span class="st s2">Aucune erreur importante</span>'}</div>
-    ${res.corregido ? `<p class="eyebrow">Version corrigée</p><div class="soft" style="white-space:pre-wrap">${esc(res.corregido)}</div>
+    ${res.corregido ? `<p class="eyebrow">Version corrigée</p><div class="soft tr" data-lang="es" style="white-space:pre-wrap">${esc(res.corregido)}</div>
       <div class="row gap-l" style="gap:8px"><button class="btn sm ghost" data-a="speak" data-v="${esc(res.corregido)}">${I.speak} Écouter</button>${opts.replace ? '<button class="btn sm ghost" data-a="aiReplace">Remplacer mon texte</button>' : ''}</div>` : ''}
-    ${errs.length ? `<hr class="sep"><p class="eyebrow">Erreurs</p>${errs.map(e => `<div class="list-item"><div class="small" style="text-decoration:line-through;color:var(--bad)">${esc(e.original)}</div><div style="font-weight:600">${esc(e.correccion)}</div><div class="small muted">${esc(e.explicacion)}</div></div>`).join('')}
+    ${errs.length ? `<hr class="sep"><p class="eyebrow">Erreurs</p>${errs.map(e => `<div class="list-item"><div class="small" style="text-decoration:line-through;color:var(--bad)">${esc(e.original)}</div><div class="tr" data-lang="es" style="font-weight:600">${esc(e.correccion)}</div><div class="small muted">${esc(e.explicacion)}</div></div>`).join('')}
       <button class="btn sm gap-l" data-a="aiAddErrors">+ Ajouter au carnet d'erreurs</button>` : ''}
-    ${cards.length ? `<hr class="sep"><p class="eyebrow">Cartes proposées</p>${cards.map(c => `<div class="list-item"><div style="font-weight:600">${esc(c.es)}</div><div class="small muted">${esc(c.fr)}</div></div>`).join('')}
+    ${cards.length ? `<hr class="sep"><p class="eyebrow">Cartes proposées</p>${cards.map(c => `<div class="list-item"><div class="tr" data-lang="es" style="font-weight:600">${esc(c.es)}</div><div class="small muted tr" data-lang="fr">${esc(c.fr)}</div></div>`).join('')}
       <button class="btn sm gap-l" data-a="aiAddCards">+ Ajouter ${cards.length} cartes</button>` : ''}
     ${res.consejo ? `<hr class="sep"><div class="banner">💡 ${esc(res.consejo)}</div>` : ''}
     ${res.extra || ''}`);
@@ -216,6 +217,7 @@ async function correctText(text, kind, opts = {}) {
   try {
     const res = await aiJSON(correctionSystem(kind), text, CORRECTION_SCHEMA, 'medium');
     showCorrection(res, opts);
+    addXP(20, 'Correction');
     return res;
   } catch (e) { closeModal(); aiError(e); }
 }
@@ -270,7 +272,7 @@ window.AI_ACTIONS = {
     const ch = chatS(); handsFree = false; speechSynthesis?.cancel();
     const lines = ch.msgs.filter(x => !x.hidden).map(x => (x.role === 'user' ? 'ALUMNO: ' : 'COMPAÑERO: ') + x.content).join('\n');
     const res = await correctText(lines, `conversación oral transcrita (modo ${CHAT_MODES[ch.mode].es}). Corrige SOLO las frases del ALUMNO; en "corregido" pon sus frases corregidas, una por línea`);
-    if (res) { setDone(dow(today()) === 0 ? 'convo2' : 'convo'); render(); }
+    if (res) { setDone(dow(today()) === 0 ? 'convo2' : 'convo'); addXP(10, 'Conversation'); render(); }
     return false;
   },
   aiAddErrors: () => { const errs = lastCorr?.res.errores || []; errs.forEach(e => S.errors.push({ id: uid(), a: e.original, b: e.correccion + (e.explicacion ? ' — ' + e.explicacion : ''), date: today(), n: 1 })); save(); toast(`${errs.length} erreur(s) ajoutée(s) ✓`); return false; },
