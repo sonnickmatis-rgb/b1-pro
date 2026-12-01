@@ -392,6 +392,8 @@ function render() {
   checkRecovery();
   const v = { today: vToday, cards: vCards, chat: vChat, practice: vPractice, plan: vPlan, progress: vProgress }[ui.tab]();
   $('#app').innerHTML = v + tabbar();
+  document.body.dataset.tab = ui.tab;
+  if (ui.review) document.body.dataset.review = '1'; else delete document.body.dataset.review;
   renderTimer();
   if (ui.tab === 'cards' && ui.review && !ui.review.flip && S.settings.cardMode === 'type') $('#ansIn')?.focus();
   if (ui.tab === 'practice' && ui.sub.practice === 'drill' && ui.drill && !ui.drill.shown && S.settings.drillMode === 'type') $('#drillIn')?.focus();
@@ -400,7 +402,8 @@ function render() {
 }
 function tabbar() {
   const tabs = [['today', I.home, t('tab_today')], ['cards', I.cards, t('tab_cards')], ['chat', I.chat, t('tab_chat')], ['practice', I.mic, t('tab_practice')], ['plan', I.map, t('tab_plan')], ['progress', I.chart, t('tab_progress')]];
-  return `<nav class="tabbar">${tabs.map(([id, ic, l]) => `<button data-a="tab" data-v="${id}" class="${ui.tab === id ? 'on' : ''}">${ic}<span>${l}</span></button>`).join('')}</nav>`;
+  const dN = Math.max(0, diffDays(START, today()) + 1);
+  return `<nav class="tabbar"><div class="side-brand">${I.logo}<div><b>B1 Pro</b><small>${dN ? t('day') + ' ' + dN + '/' + (diffDays(START, END) + 1) : 'J-' + diffDays(today(), START)} · ${esc(S.settings.name)}</small></div></div>${tabs.map(([id, ic, l]) => `<button data-a="tab" data-v="${id}" class="${ui.tab === id ? 'on' : ''}">${ic}<span>${l}</span></button>`).join('')}<div class="side-foot">${langStage() >= 1 ? 'Mes' : 'Mois'} ${monthOf(today()).id} · ${esc(langStage() >= 2 ? monthOf(today()).es : monthOf(today()).fr)}</div></nav>`;
 }
 const hero = (img, inner, cls = '') => `<header class="hero ${cls}" style="background-image:url('${img}')">${inner}</header>`;
 const topbar = right => `<div class="topbar"><div class="brand">${I.logo}<span>B1 Pro</span></div>${right || ''}</div>`;
@@ -435,6 +438,7 @@ function vToday() {
       <h1>${hello},<br>${esc(S.settings.name)}</h1>
       <span class="pill-sage">${langStage() >= 1 ? 'Mes' : 'Mois'} ${m.id} · ${esc(langStage() >= 2 ? m.es : m.fr)}</span>
     </div>`) + `
+  <div class="desk-grid"><div class="col">
   <section class="sheet">
     <div class="stats">
       <div class="stat"><b>${streak()}</b><span>${t('streak')}</span></div>
@@ -456,6 +460,7 @@ function vToday() {
       <ul class="tasks">${p.am.map(taskRow).join('')}</ul>
     </div>
   </section>
+  </div><div class="col">
   <section class="block" style="padding:0;background:none">
     <div class="dark">
       <p class="eyebrow">${t('evening_sub')}</p>
@@ -478,6 +483,7 @@ function vToday() {
     <label class="field"><span>${t('shadow_week')}</span><input type="text" data-in="shadow" value="${esc(S.shadow[wk] || '')}" placeholder="${esc(t('shadow_ph'))}"></label>
     ${m.rodage && td <= '2026-11-30' ? `<hr class="sep"><h3>${langStage() >= 1 ? 'Semana de arranque' : 'Semaine de rodage'}</h3><ul class="tasks">${m.rodage.map((r, i) => `<li class="task ${S.rodage[i] ? 'done' : ''}"><button class="check" data-a="rodage" data-v="${i}">${I.check}</button><button class="t-main" data-a="rodage" data-v="${i}"><div class="t-title" style="font-weight:500">${esc(r)}</div></button></li>`).join('')}</ul>` : ''}
   </section>
+  </div></div>
   <p class="foot">${langStage() >= 3 ? 'Regla de oro: aceptamos los errores.' : 'La règle d\'or : on accepte de faire des fautes.'}</p>`;
 }
 
@@ -555,6 +561,7 @@ function vReview() {
     ${r.flip ? `<div class="rate">${[0, 1, 2, 3].map(k => `<button class="r${k} ${res && SUGGEST[res.verdict] === k ? 'sugg' : ''}" data-a="rate" data-v="${k}">${t(['again', 'hard', 'good', 'easy'][k])}<small>${ivLabel(c, k)}</small></button>`).join('')}</div>`
       : mode === 'oral' ? `<button class="btn block-w" style="margin-top:12px;padding:15px" data-a="flip">${t('show')}</button>`
       : `<div class="row" style="margin-top:12px"><button class="btn ghost" data-a="flip">${L ? 'No sé' : 'Je ne sais pas'}</button><button class="btn grow" style="padding:15px" data-a="checkCard">${t('check')}</button></div>`}
+    <p class="small muted desk-only" style="margin:12px 2px 0">⌨︎ ${mode === 'oral' ? 'Espace : retourner · ' : 'Entrée : vérifier · '}1 2 3 4 : noter · Échap : quitter</p>
     ${r.flip && hasKey() ? `<div class="row wrap gap-l" style="gap:8px">
       ${res && res.verdict !== 'ok' && res.verdict !== 'typo' && !r.ai ? `<button class="btn sm sage" data-a="aiJudge">✨ ${L ? '¿Mi respuesta vale?' : 'Ma réponse est-elle acceptable ?'}</button>` : ''}
       ${!r.ai ? `<button class="btn sm ghost" data-a="aiExplain">✨ ${L ? 'Explicar' : 'Explique-moi'}</button>` : ''}</div>` : ''}
@@ -688,7 +695,7 @@ function vPlan() {
 function vProgram() {
   const cur = monthOf(today()).id;
   const open = ui.openMonth ?? cur;
-  return `<div class="stack">${MONTHS.map(m => `
+  return `<div class="stack months">${MONTHS.map(m => `
     <div class="month ${m.id === cur ? 'now' : ''}">
       <button class="ph" style="background-image:url('${m.img}');width:100%;text-align:left" data-a="openMonth" data-v="${m.id}">
         <span class="tag" style="align-self:flex-start;background:${S.milestones[m.id] ? 'var(--sage)' : 'rgba(255,255,255,.9)'};color:#141414;margin-bottom:auto">${S.milestones[m.id] ? '✓ ' : ''}${langStage() >= 1 ? 'Mes' : 'Mois'} ${m.id} · ${esc(m.when)}</span>
@@ -1140,6 +1147,20 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey && e.target.id === 'chatIn') { e.preventDefault(); A.chatSend(); return; }
+  // Raccourcis clavier (ordinateur), hors champs de saisie
+  const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
+  if (e.key === 'Escape' && $('#scrim')) { closeModal(); return; }
+  if (!typing && !$('#scrim') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    const r = ui.review;
+    if (ui.tab === 'cards' && r && r.i < r.queue.length) {
+      if ((e.key === ' ' || e.key === 'Enter') && !r.flip) { e.preventDefault(); A.flip(); render(); return; }
+      if (r.flip && /^[1-4]$/.test(e.key)) { e.preventDefault(); A.rate(String(+e.key - 1)); render(); return; }
+      if (e.key === 'Escape') { A.endReview(); render(); return; }
+    }
+    if (ui.tab === 'practice' && ui.sub.practice === 'drill' && ui.drill && (e.key === ' ' || e.key === 'Enter')) {
+      e.preventDefault(); if (ui.drill.shown) A.drillNext(); else A.drillShow(); render(); return;
+    }
+  }
   if (e.key === 'Enter' && e.target.id === 'ansIn') { e.preventDefault(); if (A.checkCard() !== false) render(); }
   if (e.key === 'Enter' && e.target.id === 'drillIn') { e.preventDefault(); if (A.drillCheck() !== false) render(); }
   if (e.key === 'Enter' && e.target.id === 'agIn') { A.agencyAdd(); render(); }

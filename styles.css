@@ -280,3 +280,67 @@ audio { width: 100%; height: 36px; }
 .listen-pill .lp-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--bad); flex: none; animation: pulse 1.4s infinite; }
 .listen-pill .lp-text { flex: 1; font-size: 15px; line-height: 1.35; }
 .listen-pill button { background: var(--sage); color: var(--sage-ink); border-radius: 999px; padding: 8px 14px; font-weight: 650; font-size: 13px; }
+
+/* ---------- Ordinateur ---------- */
+.side-brand, .side-foot, .desk-only { display: none; }
+.desk-grid, .desk-grid > .col { display: contents; }
+.btn:hover, .chip:hover, .icon-btn:hover { filter: brightness(.96); }
+
+@media (min-width: 960px) {
+  .app { max-width: none; margin: 0; padding: 20px 32px 48px 280px; }
+  .app > header, .app > section, .app > .desk-grid, .app > .foot, .app > div:not(.desk-grid) { max-width: 1080px; margin-left: auto; margin-right: auto; }
+  .desk-only { display: block; }
+
+  /* Menu latéral */
+  .tabbar { left: 16px; top: 16px; bottom: 16px; transform: none; width: 236px; display: flex; flex-direction: column; gap: 4px; padding: 20px 12px; border-radius: 28px; }
+  .tabbar button { flex-direction: row; justify-content: flex-start; gap: 12px; font-size: 15px; padding: 12px 14px; border-radius: 14px; color: #a9a69e; }
+  .tabbar button svg { width: 20px; height: 20px; }
+  .tabbar button:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .tabbar button.on { background: rgba(195,212,160,.16); color: var(--sage); }
+  .side-brand { display: flex; align-items: center; gap: 10px; color: #fff; padding: 4px 10px 22px; }
+  .side-brand svg { width: 30px; height: 30px; flex: none; }
+  .side-brand b { display: block; font-size: 17px; letter-spacing: -.01em; }
+  .side-brand small { display: block; color: #a9a69e; font-size: 12px; margin-top: 1px; }
+  .side-foot { display: block; margin-top: auto; padding: 12px 14px 4px; font-size: 12px; color: #a9a69e; line-height: 1.4; border-top: 1px solid #2c2c2a; }
+  .topbar .brand { visibility: hidden; }
+
+  /* En-têtes et panneaux */
+  .hero { border-radius: 30px; min-height: 300px; padding: 26px 36px 70px; overflow: hidden; }
+  .hero.small { min-height: 230px; }
+  .hero h1 { font-size: 56px; }
+  .hero p.lead { max-width: 46ch; font-size: 16px; }
+  .sheet { margin-top: -46px; padding: 28px 30px; }
+  .block { margin-top: 16px; padding: 28px 30px; }
+  .app > .sheet, .app > .block { margin-left: auto; margin-right: auto; }
+  .hero + .sheet { width: calc(100% - 40px); max-width: 1040px; }
+
+  /* Accueil en deux colonnes */
+  .desk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; margin-top: -46px; position: relative; width: calc(100% - 40px); max-width: 1040px; }
+  .desk-grid > .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .desk-grid .sheet, .desk-grid .block { margin: 0; width: auto; }
+  .hscroll { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; margin: 0; padding: 0; }
+  .desk-grid .hscroll { grid-template-columns: 1fr 1fr; }
+  .desk-grid .hscroll .pcard:last-child { grid-column: span 2; }
+  .pcard .ph { aspect-ratio: 16/10; }
+
+  /* Largeurs selon l'écran */
+  body[data-tab="chat"] .hero + .sheet, body[data-review] .app > section { max-width: 760px; }
+  body[data-tab="practice"] .hero + .sheet, body[data-tab="progress"] .hero + .sheet { max-width: 900px; }
+  .months { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .months > * + * { margin-top: 0; }
+  .month .ph { height: 170px; }
+  .stats { gap: 12px; }
+  .bubble { max-width: 74%; }
+
+  /* Fenêtres centrées plutôt qu'en bas */
+  .scrim { align-items: center; padding: 24px; }
+  .modal { border-radius: 28px; max-width: 620px; max-height: 84vh; padding: 26px 28px; }
+
+  /* Éléments flottants décalés du menu */
+  .timer { left: calc(50% + 132px); bottom: 24px; }
+  .listen-pill { left: 280px; right: 32px; bottom: 24px; }
+  .toast { left: calc(50% + 132px); }
+}
+@media (min-width: 1400px) {
+  .app { padding-left: 300px; }
+}
