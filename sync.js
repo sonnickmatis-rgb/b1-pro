@@ -4,7 +4,7 @@
 
 const GH = 'https://api.github.com';
 const SYNC_FILE = 'b1pro-sync.json';
-const SYNC_SECTIONS = ['xp', 'time', 'game', 'days', 'cards', 'cardLog', 'inbox', 'weekly', 'evalg', 'errors', 'deliv', 'answers', 'agencies', 'milestones', 'rodage', 'shadow', 'convoTheme', 'intensive', 'recovery', 'settings', 'writing', 'chat', 'ai'];
+const SYNC_SECTIONS = ['lessons', 'xp', 'time', 'game', 'days', 'cards', 'cardLog', 'inbox', 'weekly', 'evalg', 'errors', 'deliv', 'answers', 'agencies', 'milestones', 'rodage', 'shadow', 'convoTheme', 'intensive', 'recovery', 'settings', 'writing', 'chat', 'ai'];
 // Réglages propres à chaque appareil (les voix diffèrent entre iPhone et ordinateur)
 const LOCAL_SETTINGS = ['voice', 'vocalMode', 'transcribe'];
 const syncS = () => (S.sync ||= { token: '', gistId: '', base: null, last: 0, login: '', error: '' });
@@ -82,7 +82,7 @@ function mergeAll(b, l, r) {
     o.game = { ...mergeObj(b.game, lg, rg), best: maxNumObj(lg.best, rg.best), frozen: { ...(rg.frozen || {}), ...(lg.frozen || {}) }, stamps: { ...(rg.stamps || {}), ...(lg.stamps || {}) }, challenge: { ...(rg.challenge || {}), ...(lg.challenge || {}) }, taskXP: { ...(rg.taskXP || {}), ...(lg.taskXP || {}) } };
   }
   o.ai = { ...mergeObj(b.ai, l.ai, r.ai), spend: maxNumObj(l.ai?.spend, r.ai?.spend), tips: { ...(r.ai?.tips || {}), ...(l.ai?.tips || {}) } };
-  for (const k of ['weekly', 'evalg', 'deliv', 'answers', 'milestones', 'rodage', 'shadow', 'convoTheme', 'settings', 'writing', 'intensive', 'chat', 'recovery']) {
+  for (const k of ['lessons', 'weekly', 'evalg', 'deliv', 'answers', 'milestones', 'rodage', 'shadow', 'convoTheme', 'settings', 'writing', 'intensive', 'chat', 'recovery']) {
     if (isObj(l[k]) || isObj(r[k])) o[k] = mergeObj(b[k], l[k], r[k]);
     else o[k] = J(l[k]) !== J(b[k]) ? l[k] : r[k];
   }

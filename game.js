@@ -80,13 +80,14 @@ function checkStreakCelebration() {
 }
 
 // ---------- Temps passé (cours et jeux, pas les menus) ----------
-const ACT_LABEL = { cards: 'Cartes', drill: 'Verbes', games: 'Jeux', vocal: 'Vocal', writing: 'Écrit', intensive: 'Écoute intensive', chat: 'Conversation', interview: 'Entretien', balance: 'Bilan', challenge: 'Défi du jour', shadowing: 'Shadowing', listen: 'Écoute', podcast: 'Podcast', series: 'Série', convo: 'Conversation', convo2: 'Conversation', writing_task: 'Écrit' };
+const ACT_LABEL = { lesson: 'Cours', cards: 'Cartes', drill: 'Verbes', games: 'Jeux', vocal: 'Vocal', writing: 'Écrit', intensive: 'Écoute intensive', chat: 'Conversation', interview: 'Entretien', balance: 'Bilan', challenge: 'Défi du jour', shadowing: 'Shadowing', listen: 'Écoute', podcast: 'Podcast', series: 'Série', convo: 'Conversation', convo2: 'Conversation', writing_task: 'Écrit' };
 let lastAct = Date.now(), lastTick = Date.now();
 ['pointerdown', 'keydown', 'input', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true, capture: true }));
 function currentActivity() {
   if (ui.rec) return { a: 'vocal', force: true };
   if (ui.game?.running) return { a: 'games' };
   if (ui.tab === 'cards' && ui.review) return { a: 'cards' };
+  if (ui.tab === 'learn' && ui.lesson) return { a: 'lesson' };
   if (ui.tab === 'chat' && chatS().msgs.length) return { a: 'chat', force: !!(window.speechSynthesis?.speaking || chatBusy || ui.listening) };
   if (ui.tab === 'practice' && ['drill', 'writing', 'intensive'].includes(ui.sub.practice)) return { a: ui.sub.practice };
   if (ui.tab === 'plan' && ui.sub.plan === 'apply' && ui.openQ != null) return { a: 'interview' };

@@ -60,7 +60,7 @@ function langStage() {
 }
 // [palier où ça passe en espagnol, fr, es]
 const STR = {
-  tab_today: [1, 'Aujourd\'hui', 'Hoy'], tab_chat: [1, 'Parler', 'Hablar'], writing: [1, 'Écrit', 'Escrito'], tab_cards: [1, 'Cartes', 'Tarjetas'], tab_practice: [1, 'Pratique', 'Práctica'], tab_plan: [1, 'Programme', 'Programa'], tab_progress: [1, 'Suivi', 'Progreso'],
+  tab_today: [1, 'Accueil', 'Inicio'], tab_learn: [1, 'Cours', 'Clases'], tab_chat: [1, 'Parler', 'Hablar'], writing: [1, 'Écrit', 'Escrito'], tab_cards: [1, 'Cartes', 'Tarjetas'], tab_practice: [1, 'Pratique', 'Práctica'], tab_plan: [1, 'Plan', 'Plan'], tab_progress: [1, 'Suivi', 'Progreso'],
   morning: [1, 'Matin', 'Mañana'], evening: [1, 'Soir', 'Noche'], morning_sub: [2, 'Activer : voix, vocabulaire, grammaire', 'Activar: voz, vocabulario, gramática'], evening_sub: [2, 'Absorber et produire', 'Absorber y producir'],
   normal: [2, 'Normal', 'Normal'], minimum: [2, 'Minimum vital', 'Mínimo vital'],
   streak: [1, 'jours d\'affilée', 'días seguidos'], day: [1, 'Jour', 'Día'], due: [1, 'cartes à revoir', 'tarjetas por repasar'], vocals: [2, 'vocaux ce mois', 'audios este mes'],
@@ -96,6 +96,7 @@ const tTask = id => { const x = TASKS[id]; return langStage() >= 2 ? [x.es, x.su
 
 // ---------- Icons ----------
 const I = {
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7M9 11h5"/></svg>',
   chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>',
   logo: '<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="4.2" fill="#C3D4A0"/><circle cx="16" cy="8" r="4.2" fill="#fff"/><circle cx="8" cy="16" r="4.2" fill="#fff"/><circle cx="16" cy="16" r="4.2" fill="#C3D4A0"/></svg>',
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>',
@@ -382,7 +383,7 @@ let timer = null;
 // ---------- Render ----------
 function render() {
   checkRecovery();
-  const v = { today: vToday, cards: vCards, chat: vChat, practice: vPractice, plan: vPlan, progress: vProgress }[ui.tab]();
+  const v = { today: vToday, learn: vLearn, cards: vCards, chat: vChat, practice: vPractice, plan: vPlan, progress: vProgress }[ui.tab]();
   document.documentElement.style.setProperty('--accent', journeyOf(monthOf(today()).id).color);
   $('#app').innerHTML = v + tabbar();
   ui.justDone = null; if (ui.review) ui.review.flipAnim = false;
@@ -396,7 +397,7 @@ function render() {
   if (!document.documentElement.dataset.theme) delete document.documentElement.dataset.theme;
 }
 function tabbar() {
-  const tabs = [['today', I.home, t('tab_today')], ['cards', I.cards, t('tab_cards')], ['chat', I.chat, t('tab_chat')], ['practice', I.mic, t('tab_practice')], ['plan', I.map, t('tab_plan')], ['progress', I.chart, t('tab_progress')]];
+  const tabs = [['today', I.home, t('tab_today')], ['learn', I.book, t('tab_learn')], ['cards', I.cards, t('tab_cards')], ['chat', I.chat, t('tab_chat')], ['practice', I.mic, t('tab_practice')], ['plan', I.map, t('tab_plan')], ['progress', I.chart, t('tab_progress')]];
   const dN = Math.max(0, diffDays(START, today()) + 1);
   return `<nav class="tabbar"><div class="side-brand">${I.logo}<div><b>B1 Pro</b><small>${dN ? t('day') + ' ' + dN + '/' + (diffDays(START, END) + 1) : 'J-' + diffDays(today(), START)} · ${esc(S.settings.name)}</small></div></div>${tabs.map(([id, ic, l]) => `<button data-a="tab" data-v="${id}" class="${ui.tab === id ? 'on' : ''}">${ic}<span>${l}</span></button>`).join('')}<div class="side-foot">${langStage() >= 1 ? 'Mes' : 'Mois'} ${monthOf(today()).id} · ${esc(langStage() >= 2 ? monthOf(today()).es : monthOf(today()).fr)}</div></nav>`;
 }
@@ -438,6 +439,7 @@ function vToday() {
     ${vGameBar()}
     <div class="mini-stats"><span><b>${nDue + nNew}</b> ${t('due')}</span><span><b>${vocMonth}</b> ${t('vocals')}</span><span><b>${fmtMin(minutesOf(td))}</b> ${langStage() >= 2 ? 'hoy' : 'aujourd\'hui'}</span></div>
     ${journeyTeaser()}
+    ${learnTeaser()}
     ${td < START ? `<div class="banner gap-l">${t('start_tomorrow')}</div>` : ''}
     ${p.kind === 'recovery' ? `<div class="banner warn gap-l">${t('recovery')}<div><button class="btn sm ghost" style="margin-top:10px" data-a="dismissRecovery">${t('ignore')}</button></div></div>` : ''}
     ${dueCards().length > 100 ? `<div class="banner warn gap-l">${t('backlog')}</div>` : ''}
@@ -975,7 +977,7 @@ function play(id) {
 
 // ---------- Actions ----------
 const A = {
-  tab: v => { ui.tab = v; ui.review = null; window.scrollTo(0, 0); },
+  tab: v => { if (v === 'learn') ui.lesson = null; ui.tab = v; ui.review = null; window.scrollTo(0, 0); },
   sub: v => { const [tab, s] = v.split(':'); ui.sub[tab] = s; },
   toggle: v => { const r = dayRec(today()); r.done[v] = !r.done[v]; save(); if (r.done[v]) { awardTask(v); ui.justDone = v; } },
   mode: v => { dayRec(today()).mode = v; save(); },
@@ -1113,7 +1115,7 @@ const A = {
   reset: () => { if (confirm('Tout effacer (cartes, suivi, réglages) ? Les vocaux restent.')) { localStorage.removeItem(KEY); location.reload(); } return false; }
 };
 
-Object.assign(A, window.AI_ACTIONS || {}, window.SYNC_ACTIONS || {}, window.GAME_ACTIONS || {});
+Object.assign(A, window.AI_ACTIONS || {}, window.SYNC_ACTIONS || {}, window.GAME_ACTIONS || {}, window.LEARN_ACTIONS || {});
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]'); if (!el) return;
   const fn = A[el.dataset.a]; if (!fn) return;
