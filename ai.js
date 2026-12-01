@@ -221,7 +221,7 @@ async function correctText(text, kind, opts = {}) {
 }
 function addAICards(cards, tag = 'IA') {
   let n = 0;
-  cards.forEach(c => { if (c.fr && c.es && !S.cards.some(x => x.es.toLowerCase() === c.es.toLowerCase())) { S.cards.push({ id: uid(), fr: c.fr, es: c.es, tag: c.tema || tag, due: null, iv: 0, ef: 2.5, reps: 0, mine: true, added: today() }); n++; } });
+  cards.forEach(c => { if (c.fr && c.es && !S.cards.some(x => x.es.toLowerCase() === c.es.toLowerCase())) { S.cards.push({ id: uid(), fr: c.fr, es: c.es, tag: c.tema || tag, due: null, iv: 0, ef: 2.5, reps: 0, mine: true, added: today(), u: Date.now() }); n++; } });
   save(); return n;
 }
 

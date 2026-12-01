@@ -45,7 +45,7 @@ if (!S.cards.length && !S.seeded) {
 })();
 S.settings = Object.assign({ cardMode: 'oral', cardDir: 'fr', drillMode: 'oral' }, S.settings);
 let saveT;
-function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Sauvegarde impossible'); } }, 120); }
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Sauvegarde impossible'); } }, 120); if (typeof scheduleSync === 'function') scheduleSync(); }
 
 // ---------- Langue progressive ----------
 function langStage() {
@@ -164,6 +164,7 @@ function newCards() {
   return S.cards.filter(c => !c.due && (!c.m || c.m <= mNow)).sort((a, b) => (b.mine - a.mine) || (a.ord ?? 1e9) - (b.ord ?? 1e9) || a.added.localeCompare(b.added)).slice(0, left);
 }
 function rateCard(c, q) {
+  c.u = Date.now();
   const td = today();
   if (!c.due) log(td).new++;
   log(td).rev++;
@@ -838,6 +839,8 @@ function vSettings() {
   <hr class="sep">
   ${vVoiceDiag()}
   <hr class="sep">
+  ${vSyncSettings()}
+  <hr class="sep">
   ${vAISettings()}
   <hr class="sep">
   <h3>Sauvegarde</h3>
@@ -1040,8 +1043,8 @@ const A = {
   cardSave: (v, el) => {
     const fr = $('#cfFr').value.trim(), es = $('#cfEs').value.trim(), tag = $('#cfTag').value.trim() || 'mis frases';
     if (!fr || !es) { toast(langStage() >= 2 ? 'Faltan las dos frases' : 'Il faut les deux phrases'); return false; }
-    if (v) Object.assign(S.cards.find(c => c.id === v), { fr, es, tag });
-    else S.cards.push({ id: uid(), fr, es, tag, due: null, iv: 0, ef: 2.5, reps: 0, mine: true, added: today() });
+    if (v) Object.assign(S.cards.find(c => c.id === v), { fr, es, tag, u: Date.now() });
+    else S.cards.push({ id: uid(), fr, es, tag, due: null, iv: 0, ef: 2.5, reps: 0, mine: true, added: today(), u: Date.now() });
     if (el.dataset.w) S.inbox = S.inbox.filter(w => w.id !== el.dataset.w);
     save(); closeModal(); toast('✓');
   },
@@ -1105,14 +1108,15 @@ const A = {
   errAgain: v => { const e = S.errors.find(x => x.id === v); e.n = (e.n || 1) + 1; save(); },
   errDel: v => { S.errors = S.errors.filter(x => x.id !== v); save(); },
   export: () => {
-    const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
+    const safe = JSON.parse(JSON.stringify(S)); if (safe.ai) delete safe.ai.key; delete safe.sync;
+    const blob = new Blob([JSON.stringify(safe, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `b1pro-${today()}.json`; a.click();
     return false;
   },
   reset: () => { if (confirm('Tout effacer (cartes, suivi, réglages) ? Les vocaux restent.')) { localStorage.removeItem(KEY); location.reload(); } return false; }
 };
 
-Object.assign(A, window.AI_ACTIONS || {});
+Object.assign(A, window.AI_ACTIONS || {}, window.SYNC_ACTIONS || {});
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-a]'); if (!el) return;
   const fn = A[el.dataset.a]; if (!fn) return;
@@ -1138,7 +1142,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   if (e.target.dataset.in !== 'import') return;
   const f = e.target.files[0]; if (!f) return;
-  f.text().then(txt => { const d = JSON.parse(txt); if (!d.cards) throw 0; S = Object.assign(DEFAULT(), d); save(); render(); toast('Importé ✓'); }).catch(() => toast('Fichier invalide'));
+  f.text().then(txt => { const d = JSON.parse(txt); if (!d.cards) throw 0; const keep = { key: S.ai?.key, sync: S.sync }; delete d.sync; S = Object.assign(DEFAULT(), d); if (keep.key) (S.ai ||= {}).key = keep.key; if (keep.sync) S.sync = keep.sync; save(); render(); toast('Importé ✓'); }).catch(() => toast('Fichier invalide'));
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'chatIn') ui.chatDraft = e.target.value;
@@ -1166,7 +1170,9 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'agIn') { A.agencyAdd(); render(); }
   if (e.key === 'Enter' && (e.target.id === 'errB')) { A.errAdd(); render(); }
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); if (S.sync?.token) syncNow(); });
+window.addEventListener('online', () => { if (S.sync?.token) syncNow(); });
 
 render();
+if (S.sync?.token) setTimeout(() => syncNow(), 600);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
