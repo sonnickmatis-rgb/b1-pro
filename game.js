@@ -201,7 +201,7 @@ function vJourney() {
     html += `<div class="j-row"><div class="j-goal ${stamped ? 'done' : ''}" style="--c:${j.color}"><span>${stamped ? '🛂' : '🎯'}</span><small>${esc(m.jalon)}</small></div></div>`;
   }
   const stamps = JOURNEY.filter(j => S.milestones[j.id]);
-  return `<p class="small muted" style="margin-top:0">${L ? 'Cada semana con 4 días hechos o más gana una estrella. Cada meta del mes da un sello en tu pasaporte.' : 'Chaque semaine avec au moins 4 jours faits gagne une étoile. Chaque jalon du mois réussi te donne un tampon de passeport.'}</p>
+  return `<p class="small muted hint" style="margin-top:0">${L ? 'Cada semana con 4 días hechos o más gana una estrella. Cada meta del mes da un sello en tu pasaporte.' : 'Chaque semaine avec au moins 4 jours faits gagne une étoile. Chaque jalon du mois réussi te donne un tampon de passeport.'}</p>
     <div class="journey">${html}</div>
     <hr class="sep"><h3>🛂 ${L ? 'Pasaporte' : 'Passeport'}</h3>
     <div class="stamps">${JOURNEY.map(j => `<div class="stamp ${S.milestones[j.id] ? '' : 'empty'}" style="--c:${j.color}"><span>${j.flag}</span><b>${esc(j.country)}</b><small>${S.milestones[j.id] ? '✓' : (L ? 'Mes ' : 'Mois ') + j.id}</small></div>`).join('')}</div>
@@ -329,7 +329,7 @@ function vGames() {
       ${g.mistakes.length ? `<div class="soft" style="text-align:left;margin-top:12px"><p class="eyebrow">${L ? 'A repasar' : 'À revoir'}</p>${g.mistakes.slice(0, 8).map(m => `<div class="list-item small"><div>${m.q}</div><div class="muted">${esc(m.why)}</div></div>`).join('')}</div>` : ''}
       <div class="row gap-l"><button class="btn ghost" data-a="gameBack">${L ? 'Volver' : 'Retour'}</button><button class="btn grow" data-a="gameStart" data-v="${g.id}">${L ? 'Otra vez' : 'Rejouer'}</button></div></div>`;
   }
-  return `<p class="small muted" style="margin-top:0">${L ? '60 segundos. Las respuestas seguidas dan bonus.' : '60 secondes chrono. Les bonnes réponses à la suite donnent un bonus (combo).'}</p>
+  return `<p class="small muted hint" style="margin-top:0">${L ? '60 segundos. Las respuestas seguidas dan bonus.' : '60 secondes chrono. Les bonnes réponses à la suite donnent un bonus (combo).'}</p>
     <div class="game-tiles">${Object.entries(GAMES).map(([k, x]) => `<button class="game-tile" data-a="gameStart" data-v="${k}"><span class="gt-icon">${x.icon}</span><b>${esc(L ? x.es : x.fr)}</b><small>${esc(x.desc)}</small><em>🏆 ${gS().best[k] || 0}</em></button>`).join('')}</div>`;
 }
 
@@ -355,7 +355,7 @@ function vBeforeAfter() {
   const withAudio = VOCALS.filter(v => v.blob), wpm = VOCALS.filter(v => v.wpm).map(v => v.wpm), L = langStage() >= 2;
   if (withAudio.length < 2 && wpm.length < 2) return '';
   const f = withAudio[0], l = withAudio[withAudio.length - 1];
-  return `<hr class="sep"><h3>${L ? 'Antes / después' : 'Avant / après'}</h3>
+  return `<h3>${L ? 'Antes / después' : 'Avant / après'}</h3>
     ${withAudio.length >= 2 ? `<div class="ba"><button class="ba-item" data-a="play" data-v="${f.id}"><small>${L ? 'Primero' : 'Premier'} · ${esc(f.date)}</small><b>${I.play} ${fmt(f.dur)}</b>${f.wpm ? `<em>${f.wpm} ${L ? 'pal./min' : 'mots/min'}</em>` : ''}</button><span class="ba-arrow">→</span><button class="ba-item now" data-a="play" data-v="${l.id}"><small>${L ? 'Último' : 'Dernier'} · ${esc(l.date)}</small><b>${I.play} ${fmt(l.dur)}</b>${l.wpm ? `<em>${l.wpm} ${L ? 'pal./min' : 'mots/min'}</em>` : ''}</button></div>` : ''}
     ${wpm.length >= 2 ? `<p class="eyebrow gap-l">${L ? 'Palabras por minuto' : 'Mots par minute'}</p>${sparkSVG(wpm)}` : ''}`;
 }

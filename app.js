@@ -96,6 +96,7 @@ const tTask = id => { const x = TASKS[id]; return langStage() >= 2 ? [x.es, x.su
 
 // ---------- Icons ----------
 const I = {
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/><path d="M9 8h7M9 11h5"/></svg>',
   chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>',
   logo: '<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="4.2" fill="#C3D4A0"/><circle cx="16" cy="8" r="4.2" fill="#fff"/><circle cx="8" cy="16" r="4.2" fill="#fff"/><circle cx="16" cy="16" r="4.2" fill="#C3D4A0"/></svg>',
@@ -377,7 +378,7 @@ let VOCALS = [];
 idb.all().then(v => { VOCALS = v.sort((a, b) => a.ts - b.ts); if (ui.tab === 'practice' || ui.tab === 'today') render(); }).catch(() => {});
 
 // ---------- UI state ----------
-const ui = { tab: 'today', sub: { practice: 'games', plan: 'journey', progress: 'calendar' }, review: null, drill: null, cardQ: '', openMonth: null, openQ: null, rec: null };
+const ui = { tab: 'today', sub: { practice: 'games', plan: 'journey', progress: 'calendar' }, review: null, drill: null, cardQ: '', openMonth: null, openQ: null, rec: null, lastIn: { learn: ['learn', ''], talk: ['chat', ''] }, bonusOpen: false };
 let timer = null;
 
 // ---------- Render ----------
@@ -396,90 +397,91 @@ function render() {
   document.documentElement.dataset.theme = S.settings.theme === 'auto' ? '' : S.settings.theme;
   if (!document.documentElement.dataset.theme) delete document.documentElement.dataset.theme;
 }
+// ---------- Navigation : 5 onglets, « Apprendre » et « Parler » regroupent plusieurs écrans ----------
+const GROUPS = {
+  home: { icon: 'home', fr: 'Accueil', es: 'Inicio', items: [] },
+  learn: { icon: 'book', fr: 'Apprendre', es: 'Aprender', items: [['learn', '', 'Cours', 'Clases'], ['cards', '', 'Cartes', 'Tarjetas'], ['practice', 'games', 'Jeux', 'Juegos'], ['practice', 'drill', 'Verbes', 'Verbos']] },
+  talk: { icon: 'chat', fr: 'Parler', es: 'Hablar', items: [['chat', '', 'Conversation', 'Conversación'], ['practice', 'vocal', 'Vocal', 'Audio'], ['practice', 'writing', 'Écrit', 'Escrito'], ['practice', 'intensive', 'Écoute', 'Escucha']] },
+  plan: { icon: 'map', fr: 'Plan', es: 'Plan', items: [] },
+  progress: { icon: 'chart', fr: 'Suivi', es: 'Progreso', items: [] }
+};
+function groupOf() {
+  if (ui.tab === 'today') return 'home';
+  if (ui.tab === 'learn' || ui.tab === 'cards' || (ui.tab === 'practice' && ['games', 'drill'].includes(ui.sub.practice))) return 'learn';
+  if (ui.tab === 'chat' || ui.tab === 'practice') return 'talk';
+  return ui.tab;
+}
+function navTo(tab, sub) {
+  ui.tab = tab; if (sub) ui.sub.practice = sub;
+  const g = groupOf(); if (g === 'learn' || g === 'talk') (ui.lastIn ||= {})[g] = [tab, sub || ''];
+}
+function groupSeg() {
+  const g = GROUPS[groupOf()]; if (!g?.items.length) return '';
+  const L = langStage() >= 1;
+  return `<div class="seg">${g.items.map(([tab, sub, fr, es]) => `<button class="${ui.tab === tab && (!sub || ui.sub.practice === sub) ? 'on' : ''}" data-a="nav" data-v="${tab}:${sub}">${L ? es : fr}</button>`).join('')}</div>`;
+}
+const groupLabel = () => { const g = GROUPS[groupOf()]; return langStage() >= 1 ? g.es : g.fr; };
 function tabbar() {
-  const tabs = [['today', I.home, t('tab_today')], ['learn', I.book, t('tab_learn')], ['cards', I.cards, t('tab_cards')], ['chat', I.chat, t('tab_chat')], ['practice', I.mic, t('tab_practice')], ['plan', I.map, t('tab_plan')], ['progress', I.chart, t('tab_progress')]];
-  const dN = Math.max(0, diffDays(START, today()) + 1);
-  return `<nav class="tabbar"><div class="side-brand">${I.logo}<div><b>B1 Pro</b><small>${dN ? t('day') + ' ' + dN + '/' + (diffDays(START, END) + 1) : 'J-' + diffDays(today(), START)} · ${esc(S.settings.name)}</small></div></div>${tabs.map(([id, ic, l]) => `<button data-a="tab" data-v="${id}" class="${ui.tab === id ? 'on' : ''}">${ic}<span>${l}</span></button>`).join('')}<div class="side-foot">${langStage() >= 1 ? 'Mes' : 'Mois'} ${monthOf(today()).id} · ${esc(langStage() >= 2 ? monthOf(today()).es : monthOf(today()).fr)}</div></nav>`;
+  const cur = groupOf(), L = langStage() >= 1, dN = Math.max(0, diffDays(START, today()) + 1);
+  return `<nav class="tabbar"><div class="side-brand">${I.logo}<div><b>B1 Pro</b><small>${dN ? t('day') + ' ' + dN + '/' + (diffDays(START, END) + 1) : 'J-' + diffDays(today(), START)} · ${esc(S.settings.name)}</small></div></div>${Object.entries(GROUPS).map(([k, g]) => `<button data-a="group" data-v="${k}" class="${cur === k ? 'on' : ''}">${I[g.icon]}<span>${L ? g.es : g.fr}</span></button>`).join('')}<div class="side-foot">${langStage() >= 1 ? 'Mes' : 'Mois'} ${monthOf(today()).id} · ${esc(langStage() >= 2 ? monthOf(today()).es : monthOf(today()).fr)}</div></nav>`;
 }
 const hero = (img, inner, cls = '') => `<header class="hero ${cls}" style="background-image:url('${img}')">${inner}</header>`;
-const topbar = right => `<div class="topbar"><div class="brand">${I.logo}<span>B1 Pro</span></div>${right || ''}</div>`;
+const topbar = right => `<div class="topbar"><div class="brand">${I.logo}<span>B1 Pro</span></div><div class="row" style="gap:8px">${right || ''}<button class="top-btn ${document.body.classList.contains('hints') ? 'on' : ''}" data-a="hints" aria-label="Afficher les explications">i</button><button class="top-btn" data-a="openSettings" aria-label="Réglages">${I.gear}</button></div></div>`;
 
-// ----- Aujourd'hui -----
+// ----- Accueil : la séance du jour, rien d'autre -----
 function vToday() {
-  const td = today(), m = monthOf(td), rec = peekDay(td), p = planFor(td);
+  const td = today(), m = monthOf(td), rec = peekDay(td), p = planFor(td), L = langStage() >= 2;
   const h = new Date().getHours();
   const hello = t(h < 12 ? 'hello_m' : h < 18 ? 'hello_a' : 'hello_e');
-  const dayN = Math.max(0, diffDays(START, td) + 1), total = diffDays(START, END) + 1;
   const dateStr = parse(td).toLocaleDateString(langStage() >= 1 ? 'es-MX' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  const nDue = dueCards().length, nNew = newCards().length;
-  const vocMonth = VOCALS.filter(v => monthOf(v.date).id === m.id).length;
-  const deliv = DELIVERABLES[m.id - 1];
-  const wk = weekKey(td);
-
+  const nDue = dueCards().length, nNew = newCards().length, wk = weekKey(td);
+  const all = [...p.am, ...p.pm], doneN = all.filter(id => rec.done[id]).length, next = all.find(id => !rec.done[id]);
+  const actionOf = id => TASKS[id].go ? 'go' : TASKS[id].min ? 'timer' : 'toggle';
   const taskRow = id => {
     const [title, sub] = tTask(id), x = TASKS[id], done = !!rec.done[id];
-    let extra = '';
-    if (id === 'cards') extra = ` · ${nDue + nNew}`;
     return `<li class="task ${done ? 'done' : ''} ${ui.justDone === id ? 'pop' : ''}">
       <button class="check" data-a="toggle" data-v="${id}" aria-label="Fait">${I.check}</button>
-      <button class="t-main" data-a="${x.go ? 'go' : x.min ? 'timer' : 'toggle'}" data-v="${id}"><div class="t-title">${esc(title)}${extra}</div><div class="t-sub">${esc(id === 'shadowing' && S.shadow[wk] ? S.shadow[wk] : sub)}</div></button>
-      ${x.min ? `<button class="dur" data-a="timer" data-v="${id}">${I.play}${x.min} min</button>` : ''}
+      <button class="t-main" data-a="${actionOf(id)}" data-v="${id}"><div class="t-title">${esc(title)}${id === 'cards' && nDue + nNew ? ` · ${nDue + nNew}` : ''}</div><div class="t-sub">${esc(id === 'shadowing' && S.shadow[wk] ? S.shadow[wk] : sub)}</div></button>
+      ${x.min ? `<span class="dur">${x.min} min</span>` : ''}
     </li>`;
   };
-
-  return hero('img/hero.jpg', `
-    ${topbar(`<span class="chip-white">${dayN ? `${t('day')} ${dayN}/${total}` : 'J-' + diffDays(td, START)}</span>`)}
+  const xp = xpTotal(), on = isDone(td);
+  return hero('img/hero.jpg', `${topbar()}
     <div>
       <p class="lead cap">${esc(dateStr)}</p>
       <h1>${hello},<br>${esc(S.settings.name)}</h1>
-      <span class="pill-sage">${journeyOf(m.id).flag} ${langStage() >= 1 ? 'Mes' : 'Mois'} ${m.id} · ${esc(langStage() >= 2 ? m.es : m.fr)}</span>
+      <div class="status-line">
+        <button class="sl ${on ? 'on' : ''}" data-a="goCalendar">🔥 ${streakFrom(on ? td : addDays(td, -1))}</button>
+        <button class="sl" data-a="goCalendar">⚡ ${xpToday()}/${dailyGoal()} XP</button>
+        <button class="sl" data-a="goJourney">${journeyOf(m.id).flag} ${L ? 'Nivel' : 'Niv.'} ${levelOf(xp)} · ${cefrOf(xp)}</button>
+      </div>
     </div>`) + `
-  <div class="desk-grid"><div class="col">
-  <section class="sheet">
-    ${vGameBar()}
-    <div class="mini-stats"><span><b>${nDue + nNew}</b> ${t('due')}</span><span><b>${vocMonth}</b> ${t('vocals')}</span><span><b>${fmtMin(minutesOf(td))}</b> ${langStage() >= 2 ? 'hoy' : 'aujourd\'hui'}</span></div>
-    ${journeyTeaser()}
-    ${learnTeaser()}
-    ${td < START ? `<div class="banner gap-l">${t('start_tomorrow')}</div>` : ''}
-    ${p.kind === 'recovery' ? `<div class="banner warn gap-l">${t('recovery')}<div><button class="btn sm ghost" style="margin-top:10px" data-a="dismissRecovery">${t('ignore')}</button></div></div>` : ''}
-    ${dueCards().length > 100 ? `<div class="banner warn gap-l">${t('backlog')}</div>` : ''}
-    <div class="mode gap-l">
-      <button class="${rec.mode !== 'min' ? 'on' : ''}" data-a="mode" data-v="normal">${t('normal')}</button>
-      <button class="${rec.mode === 'min' ? 'on' : ''}" data-a="mode" data-v="min">${t('minimum')}</button>
-    </div>
-    ${dow(td) === 0 && p.kind === 'normal' ? `<p class="small muted" style="margin:12px 2px 0">${t('rest_day')}</p>` : ''}
-    <div class="gap-l">
-      <p class="eyebrow">${t('morning_sub')}</p>
-      <h3>${t('morning')}</h3>
-      <ul class="tasks">${p.am.map(taskRow).join('')}</ul>
-    </div>
+  <section class="sheet today-sheet">
+    ${td < START ? `<div class="banner" style="margin-bottom:14px">${t('start_tomorrow')}</div>` : ''}
+    ${p.kind === 'recovery' ? `<div class="banner warn" style="margin-bottom:14px">${t('recovery')}<div><button class="btn sm ghost" style="margin-top:10px" data-a="dismissRecovery">${t('ignore')}</button></div></div>` : ''}
+    ${dueCards().length > 100 ? `<div class="banner warn" style="margin-bottom:14px">${t('backlog')}</div>` : ''}
+    <div class="row between"><h2 style="margin:0">${L ? 'Tu sesión de hoy' : 'Ta séance du jour'}</h2><span class="small muted">${doneN}/${all.length}</span></div>
+    <div class="progress" style="margin:12px 0 2px"><i style="width:${all.length ? (doneN / all.length * 100).toFixed(0) : 0}%"></i></div>
+    ${dow(td) === 0 && p.kind === 'normal' ? `<p class="small muted" style="margin:10px 2px 0">${t('rest_day')}</p>` : ''}
+    <p class="t-group">☀️ ${t('morning')}</p><ul class="tasks">${p.am.map(taskRow).join('')}</ul>
+    <p class="t-group">🌙 ${t('evening')}</p><ul class="tasks">${p.pm.map(taskRow).join('')}</ul>
+    ${next ? `<button class="btn block-w cta" data-a="${actionOf(next)}" data-v="${next}">${I.play} ${L ? 'Continuar' : 'Continuer'} · ${esc(tTask(next)[0])}</button>`
+      : `<div class="banner gap-l">🎉 ${L ? '¡Sesión completa! Todo lo demás es bonus.' : 'Séance terminée ! Tout le reste, c\'est du bonus.'}</div>`}
+    <button class="link-btn" data-a="mode" data-v="${rec.mode === 'min' ? 'normal' : 'min'}">${rec.mode === 'min' ? (L ? 'Volver al modo normal' : 'Revenir au mode normal') : (L ? '¿Día cargado? Modo mínimo vital' : 'Journée chargée ? Passer en minimum vital')}</button>
   </section>
-  </div><div class="col">
-  <section class="block" style="padding:0;background:none">
-    <div class="dark">
-      <p class="eyebrow">${t('evening_sub')}</p>
-      <h3 style="font-size:24px">${t('evening')}</h3>
-      <ul class="tasks">${p.pm.map(taskRow).join('')}</ul>
-    </div>
-  </section>
-  ${vChallenge()}
-  ${hasKey() ? `<section class="block">
-    <div class="row between"><h3 style="margin:0">✨ ${langStage() >= 1 ? 'Consejo del día' : 'Conseil du jour'}</h3>${aiS().tips[td] ? `<button class="btn sm ghost" data-a="aiTip">${langStage() >= 2 ? 'Otro' : 'Autre'}</button>` : ''}</div>
-    ${aiS().tips[td] ? `<div class="gap-l">${aiS().tips[td].map(x => `<div class="list-item">${esc(x)}</div>`).join('')}</div>` : `<p class="small muted">${langStage() >= 2 ? 'Claude analiza tus datos y te da 3 consejos para hoy.' : 'Claude regarde tes statistiques et te donne 3 conseils pour aujourd\'hui.'}</p><button class="btn sage" data-a="aiTip">✨ ${langStage() >= 2 ? 'Ver mis consejos' : 'Voir mes conseils'}</button>`}
-  </section>` : ''}
-  <section class="block">
-    <h2>${t('this_month')}</h2>
-    <div class="hscroll">
-      <div class="pcard"><div class="ph" style="background-image:url('img/verbs.jpg')"></div><p class="eyebrow">${t('month_tense')}</p><h4>${m.tenses.map(x => TENSES[x].label).join(' · ')}</h4><p class="small muted" style="margin:0">${esc(m.grammar)}</p></div>
-      <div class="pcard"><div class="ph" style="background-image:url('${m.img}')"></div><p class="eyebrow">${t('milestone')}</p><h4>${esc(m.jalon)}</h4><button class="btn sm ${S.milestones[m.id] ? 'sage' : 'ghost'}" data-a="milestone" data-v="${m.id}">${S.milestones[m.id] ? '✓ ' + t('done_word') : t('mark_done')}</button></div>
-      <div class="pcard"><div class="ph" style="background-image:url('img/cards.jpg')"></div><p class="eyebrow">${t('deliverable')}</p><h4>${esc(deliv.what)}</h4><p class="small muted" style="margin:0">${esc(deliv.session)}</p></div>
-    </div>
-    <hr class="sep">
-    <label class="field"><span>${t('shadow_week')}</span><input type="text" data-in="shadow" value="${esc(S.shadow[wk] || '')}" placeholder="${esc(t('shadow_ph'))}"></label>
-    ${m.rodage && td <= '2026-11-30' ? `<hr class="sep"><h3>${langStage() >= 1 ? 'Semana de arranque' : 'Semaine de rodage'}</h3><ul class="tasks">${m.rodage.map((r, i) => `<li class="task ${S.rodage[i] ? 'done' : ''}"><button class="check" data-a="rodage" data-v="${i}">${I.check}</button><button class="t-main" data-a="rodage" data-v="${i}"><div class="t-title" style="font-weight:500">${esc(r)}</div></button></li>`).join('')}</ul>` : ''}
-  </section>
-  </div></div>
-  <p class="foot">${langStage() >= 3 ? 'Regla de oro: aceptamos los errores.' : 'La règle d\'or : on accepte de faire des fautes.'}</p>`;
+  ${bonusBlock()}`;
+}
+function tipBlock() {
+  const td = today(), L = langStage() >= 2;
+  return `<div class="bonus-item"><div class="row between"><b>💡 ${langStage() >= 1 ? 'Consejo del día' : 'Conseil du jour'}</b>${aiS().tips[td] ? `<button class="btn sm ghost" data-a="aiTip">${L ? 'Otro' : 'Autre'}</button>` : ''}</div>
+    ${aiS().tips[td] ? aiS().tips[td].map(x => `<div class="list-item small">${esc(x)}</div>`).join('') : `<button class="btn sm sage gap-l" data-a="aiTip">✨ ${L ? 'Ver mis consejos' : 'Voir mes conseils'}</button>`}</div>`;
+}
+function bonusBlock() {
+  const L = langStage() >= 2, parts = [learnTeaser()];
+  if (hasKey()) parts.push(vChallenge(), tipBlock());
+  const chal = gS().challenge?.[today()];
+  return `<section class="block bonus"><details ${ui.bonusOpen ? 'open' : ''}><summary class="row between" data-a="bonusToggle"><h3 style="margin:0">✨ Bonus</h3><span class="small muted">${hasKey() ? (L ? 'Clase · Reto · Consejo' : 'Cours · Défi · Conseil') : (L ? 'Clase recomendada' : 'Cours recommandé')}${chal && !chal.done ? ' · 🎯' : ''} ${I.arrow.replace('<svg', '<svg class="chev"')}</span></summary>
+    <div class="bonus-body">${parts.join('')}</div></details></section>`;
 }
 
 // ----- Cartes -----
@@ -490,9 +492,10 @@ function vCards() {
   const list = S.cards.filter(c => !q || (c.fr + ' ' + c.es + ' ' + c.tag).toLowerCase().includes(q));
   const learned = S.cards.filter(c => c.reps >= 2).length;
   return hero('img/cards.jpg', `${topbar(`<span class="chip-white">${S.cards.length} / 2000</span>`)}
-    <div><h1>${t('cards_title')}</h1><p class="lead">${langStage() >= 3 ? 'Frases completas, nunca palabras sueltas.' : 'Des phrases entières, jamais de mots isolés.'}</p>
+    <div><h1>${groupLabel()}</h1><p class="lead">${langStage() >= 3 ? 'Frases completas, nunca palabras sueltas.' : 'Des phrases entières, jamais de mots isolés.'}</p>
     <button class="pill-sage" data-a="startReview" ${nDue + nNew ? '' : 'disabled'}>${I.play} ${t('review')} · ${nDue + nNew}</button><p class="small" style="margin:8px 0 0;opacity:.85">${nDue} ${t('to_review')} · ${nNew} ${t('new_cards')}</p></div>`, 'small') + `
   <section class="sheet">
+    ${groupSeg()}
     <div class="stats">
       <div class="stat"><b>${S.cards.length}</b><span>total</span></div>
       <div class="stat"><b>${learned}</b><span>${langStage() >= 2 ? 'aprendidas' : 'apprises'}</span></div>
@@ -567,9 +570,9 @@ function vReview() {
 // ----- Pratique -----
 function vPractice() {
   const sub = ui.sub.practice;
-  const seg = `<div class="seg">${[['games', langStage() >= 1 ? 'Juegos' : 'Jeux'], ['drill', t('drill')], ['vocal', t('vocal')], ['writing', t('writing')], ['intensive', t('intensive')]].map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" data-a="sub" data-v="practice:${k}">${l}</button>`).join('')}</div>`;
+  const seg = groupSeg();
   const body = { games: vGames, drill: vDrill, vocal: vVocal, writing: vWriting, intensive: vIntensive }[sub]();
-  return hero('img/verbs.jpg', `${topbar()}<div><h1>${t('tab_practice')}</h1><p class="lead">${langStage() >= 3 ? 'Producir cada semana. Entender sin producir no te lleva al B1.' : 'Produire chaque semaine. Comprendre sans produire ne fait pas passer au B1.'}</p></div>`, 'small') + `<section class="sheet">${seg}${body}</section>`;
+  return hero('img/verbs.jpg', `${topbar()}<div><h1>${groupLabel()}</h1><p class="lead">${langStage() >= 3 ? 'Producir cada semana. Entender sin producir no te lleva al B1.' : 'Produire chaque semaine. Comprendre sans produire ne fait pas passer au B1.'}</p></div>`, 'small') + `<section class="sheet">${seg}${body}</section>`;
 }
 function newDrill() {
   const m = monthOf(today());
@@ -620,7 +623,7 @@ function vVocal() {
   VOCALS.forEach(v => (byMonth[monthOf(v.date).id] ||= []).push(v));
   const first = VOCALS.find(x => x.blob);
   return `
-  <p class="small muted" style="margin-top:0">${t('rec_hint')}</p>
+  <p class="small muted hint" style="margin-top:0">${t('rec_hint')}</p>
   <div class="chips" style="justify-content:center;margin-bottom:6px">${[['both', langStage() >= 2 ? 'Audio + texto' : 'Audio + texte'], ['audio', langStage() >= 2 ? 'Solo audio' : 'Audio seul'], ['text', langStage() >= 2 ? 'Solo texto' : 'Texte seul']].map(([k, l]) => `<button class="chip ${vocalMode() === k ? 'on' : ''}" data-a="vocalMode" data-v="${k}" ${r ? 'disabled' : ''}>${l}</button>`).join('')}</div>
   ${isIOS() && vocalMode() === 'both' ? `<p class="small muted" style="text-align:center;margin:0 0 4px">${langStage() >= 2 ? 'En iPhone, si no aparece el texto, usa «Solo texto».' : 'Sur iPhone, si le texte n\'apparaît pas, passe en « Texte seul ».'}</p>` : ''}
   <div class="big-time">${r ? fmt(Math.max(0, 120 - r.elapsed)) : '2:00'}</div>
@@ -630,8 +633,7 @@ function vVocal() {
   ${(() => { const w = VOCALS.filter(v => v.wpm); if (w.length < 2) return ''; const f = w[0], l = w[w.length - 1]; return `<div class="stats gap-l"><div class="stat"><b>${l.nw}</b><span>${langStage() >= 2 ? 'palabras (último)' : 'mots (dernier)'}</span></div><div class="stat"><b>${l.wpm}</b><span>${langStage() >= 2 ? 'palabras/min' : 'mots/min'}</span></div><div class="stat"><b>${l.wpm - f.wpm >= 0 ? '+' : ''}${l.wpm - f.wpm}</b><span>${langStage() >= 2 ? 'vs. el primero' : 'vs. le premier'}</span></div></div>`; })()}
   ${first ? `<hr class="sep"><div class="soft"><p class="eyebrow">${langStage() >= 2 ? 'Audio 0 · para comparar en mayo' : 'Vocal 0 · à comparer en mai'}</p><div class="row"><span class="grow small">${esc(first.date)} · ${fmt(first.dur)}</span><button class="btn sm ghost" data-a="play" data-v="${first.id}">${I.play}</button></div></div>` : ''}
   <hr class="sep">
-  ${vBeforeAfter()}
-  <hr class="sep">
+  ${(() => { const b = vBeforeAfter(); return b ? b + '<hr class="sep">' : ''; })()}
   <h3>${t('my_vocals')}</h3>
   ${Object.keys(byMonth).length ? Object.keys(byMonth).sort((a, b) => b - a).map(k => `<p class="eyebrow gap-l">${langStage() >= 1 ? 'Mes' : 'Mois'} ${k} · ${byMonth[k].length}</p>${byMonth[k].slice().reverse().map((v, i, arr) => `
       <div class="list-item row"><div class="grow"><div style="font-weight:600">${esc(parse(v.date).toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'short' }))} ${i === arr.length - 1 ? `<span class="tag" style="background:var(--sage);color:var(--sage-ink)">${t('reference')}</span>` : ''}</div><div class="small muted">${fmt(v.dur)}${v.nw ? ` · ${v.nw} ${langStage() >= 2 ? 'palabras' : 'mots'} · ${v.wpm}/min` : ''}${v.words?.length ? ' · ' + esc(v.words.join(', ')) : ''}</div></div>
@@ -650,7 +652,7 @@ const WRITING_TOPICS = {
 function vWriting() {
   const w = S.writing ||= { topic: '', text: '' }, m = monthOf(today()), L = langStage() >= 2;
   const words = (w.text || '').trim().split(/\s+/).filter(Boolean).length;
-  return `<p class="small muted" style="margin-top:0">${L ? 'El escrito de la semana (sábado). Elige un tema, escribe sin diccionario y luego corrige con Claude.' : 'L\'écrit de la semaine (samedi). Choisis un sujet, écris sans dictionnaire, puis fais corriger par Claude.'}</p>
+  return `<p class="small muted hint" style="margin-top:0">${L ? 'El escrito de la semana (sábado). Elige un tema, escribe sin diccionario y luego corrige con Claude.' : 'L\'écrit de la semaine (samedi). Choisis un sujet, écris sans dictionnaire, puis fais corriger par Claude.'}</p>
   <div class="chips" style="margin-bottom:12px">${WRITING_TOPICS[m.id].map(x => `<button class="chip ${w.topic === x ? 'on' : ''}" data-a="writeTopic" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
   <label class="field"><span>${L ? 'Tema' : 'Sujet'}</span><input type="text" data-in="write:topic" value="${esc(w.topic)}"></label>
   <label class="field gap-l"><span>${L ? 'Tu texto' : 'Ton texte'} · <span id="wc">${words}</span> ${L ? 'palabras' : 'mots'}</span><textarea data-in="write:text" rows="9" placeholder="${L ? 'Escribe aquí…' : 'Écris ici, en espagnol…'}">${esc(w.text)}</textarea></label>
@@ -660,7 +662,7 @@ function vWriting() {
 function vIntensive() {
   const x = S.intensive;
   return `
-  <p class="small muted" style="margin-top:0">${langStage() >= 3 ? 'Martes y jueves: 2 minutos de audio, transcritos a mano y comparados.' : 'Mardi et jeudi : 2 minutes d\'audio transcrites à la main, puis comparées. Hoy Hablamos et Españolistos ont des transcriptions.'}</p>
+  <p class="small muted hint" style="margin-top:0">${langStage() >= 3 ? 'Martes y jueves: 2 minutos de audio, transcritos a mano y comparados.' : 'Mardi et jeudi : 2 minutes d\'audio transcrites à la main, puis comparées. Hoy Hablamos et Españolistos ont des transcriptions.'}</p>
   <div class="stack">
     <label class="field"><span>${t('int_src')}</span><input type="text" data-in="int:src" value="${esc(x.src)}"></label>
     <label class="field"><span>${t('int_mine')}</span><textarea data-in="int:mine" rows="5">${esc(x.mine)}</textarea></label>
@@ -748,8 +750,8 @@ function vRes() {
 // ----- Suivi -----
 function vProgress() {
   const sub = ui.sub.progress;
-  const seg = `<div class="seg">${[['calendar', langStage() >= 1 ? 'Calendario' : 'Calendrier'], ['balance', t('balance')], ['eval', t('evaluation')], ['errors', t('errors')], ['settings', t('settings')]].map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" data-a="sub" data-v="progress:${k}">${l}</button>`).join('')}</div>`;
-  return hero('img/m4.jpg', `${topbar()}<div><h1>${t('tab_progress')}</h1><p class="lead">${langStage() >= 3 ? 'B1 alcanzado cuando todo está en 3 o más.' : 'B1 atteint quand tout est à 3 ou plus.'}</p></div>`, 'small') +
+  const seg = `<div class="seg">${[['calendar', langStage() >= 1 ? 'Calendario' : 'Calendrier'], ['balance', t('balance')], ['eval', t('evaluation')], ['errors', t('errors')]].map(([k, l]) => `<button class="${sub === k ? 'on' : ''}" data-a="sub" data-v="progress:${k}">${l}</button>`).join('')}</div>`;
+  return hero('img/m4.jpg', `${topbar()}<div><h1>${sub === 'settings' ? t('settings') : t('tab_progress')}</h1><p class="lead">${langStage() >= 3 ? 'B1 alcanzado cuando todo está en 3 o más.' : 'B1 atteint quand tout est à 3 ou plus.'}</p></div>`, 'small') +
     `<section class="sheet">${seg}${{ calendar: vCalendar, balance: vBalance, eval: vEval, errors: vErrors, settings: vSettings }[sub]()}</section>`;
 }
 function weekStats(wk) {
@@ -764,7 +766,7 @@ function vBalance() {
   const wk = weekKey(today()), w = S.weekly[wk] || { a: [] }, st = weekStats(wk);
   const past = Object.keys(S.weekly).filter(k => k < wk).sort().reverse();
   return `
-  <p class="small muted" style="margin-top:0">${langStage() >= 3 ? 'Cada domingo, 10 minutos. Escríbelo en español: ya es un ejercicio.' : 'Chaque dimanche, 10 min. En espagnol : c\'est déjà un exercice. Puis colle-le dans une conversation avec Claude.'}</p>
+  <p class="small muted hint" style="margin-top:0">${langStage() >= 3 ? 'Cada domingo, 10 minutos. Escríbelo en español: ya es un ejercicio.' : 'Chaque dimanche, 10 min. En espagnol : c\'est déjà un exercice. Puis colle-le dans une conversation avec Claude.'}</p>
   <div class="stats"><div class="stat"><b>${st.days}/6</b><span>${langStage() >= 2 ? 'días' : 'jours'}</span></div><div class="stat"><b>${st.added}</b><span>${langStage() >= 2 ? 'tarjetas propias' : 'cartes créées'}</span></div><div class="stat"><b>${st.voc}</b><span>${langStage() >= 2 ? 'audios' : 'vocaux'}</span></div></div>
   <p class="eyebrow gap-l">${langStage() >= 2 ? 'Semana del' : 'Semaine du'} ${esc(parse(wk).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }))}</p>
   <div class="stack">${BALANCE_Q.map(([es, fr], i) => `<label class="field"><span>${i + 1}. ${esc(es)}${langStage() < 3 ? ` <span style="color:var(--ink3)">· ${esc(fr)}</span>` : ''}</span><textarea rows="2" data-in="bal:${i}">${esc(w.a[i] || (i === 0 && !w.a[0] ? '' : ''))}</textarea></label>`).join('')}</div>
@@ -776,7 +778,7 @@ function vEval() {
   const ok = mi => SKILLS.every((_, s) => (S.evalg[s + ':' + mi] || 0) >= 3);
   const last = [5, 4, 3, 2, 1, 0].find(mi => SKILLS.some((_, s) => S.evalg[s + ':' + mi]));
   return `
-  <p class="small muted" style="margin-top:0">1 = ${langStage() >= 3 ? 'no lo logro' : 'je n\'y arrive pas'} · 2 = ${langStage() >= 3 ? 'con mucho esfuerzo' : 'avec beaucoup d\'efforts'} · 3 = ${langStage() >= 3 ? 'con algunas dudas' : 'avec quelques hésitations'} · 4 = ${langStage() >= 3 ? 'sin pensarlo' : 'sans y penser'}. ${langStage() >= 3 ? 'Toca para cambiar la nota.' : 'Touche une case pour noter, à la fin de chaque mois.'}</p>
+  <p class="small muted hint" style="margin-top:0">1 = ${langStage() >= 3 ? 'no lo logro' : 'je n\'y arrive pas'} · 2 = ${langStage() >= 3 ? 'con mucho esfuerzo' : 'avec beaucoup d\'efforts'} · 3 = ${langStage() >= 3 ? 'con algunas dudas' : 'avec quelques hésitations'} · 4 = ${langStage() >= 3 ? 'sin pensarlo' : 'sans y penser'}. ${langStage() >= 3 ? 'Toca para cambiar la nota.' : 'Touche une case pour noter, à la fin de chaque mois.'}</p>
   ${last !== undefined ? `<div class="banner ${ok(last) ? '' : 'warn'}" style="margin-bottom:14px">${ok(last) ? '🎯 B1 ' + (langStage() >= 2 ? 'alcanzado' : 'atteint') + ' (' + EVAL_MONTHS[last] + ')' : (langStage() >= 2 ? 'Todavía no: todo debe estar en 3 o más.' : 'Pas encore : tout doit être à 3 ou plus.')}</div>` : ''}
   ${SKILLS.map((sk, s) => `<div class="list-item"><div style="font-weight:600;margin-bottom:8px">${esc(sk)}</div><div class="grid-eval">${EVAL_MONTHS.map((m, mi) => { const v = S.evalg[s + ':' + mi] || 0; return `<div><small>${m}</small><button class="v${v}" data-a="eval" data-v="${s}:${mi}">${v || '·'}</button></div>`; }).join('')}</div></div>`).join('')}
   <hr class="sep">
@@ -786,7 +788,7 @@ function vEval() {
 }
 function vErrors() {
   return `
-  <p class="small muted" style="margin-top:0">${langStage() >= 3 ? 'Después de cada conversación. Se relee el domingo. En mayo, cazamos los errores recurrentes.' : 'Alimenté après chaque conversation, relu le dimanche. En mai, on chasse les erreurs récurrentes.'}</p>
+  <p class="small muted hint" style="margin-top:0">${langStage() >= 3 ? 'Después de cada conversación. Se relee el domingo. En mayo, cazamos los errores recurrentes.' : 'Alimenté après chaque conversation, relu le dimanche. En mai, on chasse les erreurs récurrentes.'}</p>
   <div class="stack"><input type="text" id="errA" placeholder="${esc(t('error_ph'))}"><input type="text" id="errB" placeholder="${esc(t('fix_ph'))}"></div>
   <button class="btn block-w gap-l" data-a="errAdd">${I.plus} ${t('add_error')}</button>
   <hr class="sep">
@@ -977,6 +979,17 @@ function play(id) {
 
 // ---------- Actions ----------
 const A = {
+  group: v => {
+    if (v === 'home') ui.tab = 'today';
+    else if (v === 'learn' || v === 'talk') { const [tb, sb] = ui.lastIn?.[v] || (v === 'learn' ? ['learn', ''] : ['chat', '']); navTo(tb, sb); if (tb === 'learn') ui.lesson = null; }
+    else { ui.tab = v; if (v === 'progress' && ui.sub.progress === 'settings') ui.sub.progress = 'calendar'; }
+    ui.review = null; window.scrollTo(0, 0);
+  },
+  nav: v => { const [tb, sb] = v.split(':'); navTo(tb, sb); if (tb === 'learn') ui.lesson = null; ui.review = null; window.scrollTo(0, 0); },
+  hints: () => { document.body.classList.toggle('hints'); try { localStorage.setItem('b1pro.hints', document.body.classList.contains('hints') ? '1' : ''); } catch (e) {} },
+  openSettings: () => { ui.tab = 'progress'; ui.sub.progress = 'settings'; ui.review = null; window.scrollTo(0, 0); },
+  bonusToggle: () => { ui.bonusOpen = !ui.bonusOpen; },
+  shadowStart: () => { closeModal(); startTimer('shadowing', TASKS.shadowing.min * 60, tTask('shadowing')[0]); return false; },
   tab: v => { if (v === 'learn') ui.lesson = null; ui.tab = v; ui.review = null; window.scrollTo(0, 0); },
   sub: v => { const [tab, s] = v.split(':'); ui.sub[tab] = s; },
   toggle: v => { const r = dayRec(today()); r.done[v] = !r.done[v]; save(); if (r.done[v]) { awardTask(v); ui.justDone = v; } },
@@ -993,6 +1006,14 @@ const A = {
     else if (g === 'apply') { ui.tab = 'plan'; ui.sub.plan = 'apply'; }
     else if (g === 'balance') { ui.tab = 'progress'; ui.sub.progress = 'balance'; }
     else if (g === 'convo') { convoModal(); return false; }
+    else if (g === 'shadow') {
+      const wk = weekKey(today()), L = langStage() >= 2;
+      modal(`<div class="row between" style="margin-bottom:6px"><h3 style="margin:0">${tTask('shadowing')[0]}</h3><button class="icon-btn" data-a="close">${I.x}</button></div>
+        <p class="small muted">${L ? 'Repite en voz alta encima del audio, imitando el ritmo. El mismo extracto toda la semana.' : 'Répète à voix haute par-dessus l\'audio, en imitant le rythme et l\'intonation. Le même extrait toute la semaine.'}</p>
+        <label class="field"><span>${t('shadow_week')}</span><input type="text" data-in="shadow" value="${esc(S.shadow[wk] || '')}" placeholder="${esc(t('shadow_ph'))}"></label>
+        <button class="btn block-w gap-l" style="padding:14px" data-a="shadowStart">${I.play} ${L ? 'Empezar' : 'Démarrer'} · ${TASKS.shadowing.min} min</button>`);
+      return false;
+    }
     window.scrollTo(0, 0);
   },
   milestone: v => { S.milestones[v] = !S.milestones[v]; save(); if (S.milestones[v] && !gS().stamps[v]) { gS().stamps[v] = today(); addXP(100); queueCelebrate({ type: 'stamp', id: +v }); } },
@@ -1173,6 +1194,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); if (S.sync?.token) syncNow(); });
 window.addEventListener('online', () => { if (S.sync?.token) syncNow(); });
 
+try { if (localStorage.getItem('b1pro.hints')) document.body.classList.add('hints'); } catch (e) {}
 updateJokers();
 render();
 if (S.sync?.token) setTimeout(() => syncNow(), 600);

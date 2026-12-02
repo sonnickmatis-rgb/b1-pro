@@ -20,8 +20,9 @@ function vLearn() {
   if (ui.lesson) { const l = lessonById(ui.lesson); if (l) return vLesson(l); ui.lesson = null; }
   const cur = monthOf(today()).id, L = langStage() >= 2, done = LESSONS.filter(l => lessonDone(l.id)).length, next = nextLesson();
   const months = [...new Set(LESSONS.map(l => l.m))];
-  return hero('img/m5.jpg', `${topbar(`<span class="chip-white">${done}/${LESSONS.length}</span>`)}<div><h1>${L ? 'Clases' : 'Cours'}</h1><p class="lead">${L ? 'La teoría, explicada simple, en el orden de tu programa.' : 'La théorie expliquée simplement, dans l\'ordre de ton programme. Lis, écoute, puis vérifie avec le quiz.'}</p></div>`, 'small') + `
+  return hero('img/m5.jpg', `${topbar(`<span class="chip-white">${done}/${LESSONS.length}</span>`)}<div><h1>${groupLabel()}</h1><p class="lead">${L ? 'La teoría, explicada simple, en el orden de tu programa.' : 'La théorie expliquée simplement, dans l\'ordre de ton programme. Lis, écoute, puis vérifie avec le quiz.'}</p></div>`, 'small') + `
   <section class="sheet">
+    ${groupSeg()}
     <div class="row between"><span class="small muted">${done} ${L ? 'clases terminadas de' : 'cours terminés sur'} ${LESSONS.length}</span><span class="small muted">+15 XP ${L ? 'por clase' : 'par cours'}</span></div>
     <div class="progress" style="margin-top:8px"><i style="width:${(done / LESSONS.length * 100).toFixed(0)}%"></i></div>
     ${next ? `<button class="next-lesson gap-l" data-a="lessonOpen" data-v="${next.id}"><span class="nl-icon">${next.icon}</span><div class="grow" style="text-align:left"><small>${L ? 'Siguiente clase' : 'Prochain cours'} · ${next.min} min</small><b>${esc(next.title)}</b><em>${esc(next.es)}</em></div><span class="btn sm">${L ? 'Empezar' : 'Commencer'}</span></button>` : `<div class="banner gap-l">🎓 ${L ? '¡Terminaste todas las clases!' : 'Tu as terminé tous les cours ! Refais les quiz pour réviser.'}</div>`}

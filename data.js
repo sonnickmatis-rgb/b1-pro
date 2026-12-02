@@ -62,7 +62,7 @@ const MONTHS = [
 
 // Tâches de la routine. min = minutes, go = écran lié
 const TASKS = {
-  shadowing: { min: 5, icon: 'wave', fr: 'Shadowing', es: 'Shadowing', subFr: 'Répète par-dessus l\'extrait de la semaine', subEs: 'Repite sobre el extracto de la semana' },
+  shadowing: { min: 5, icon: 'wave', fr: 'Shadowing', es: 'Shadowing', subFr: 'Répète par-dessus l\'extrait de la semaine', subEs: 'Repite sobre el extracto de la semana', go: 'shadow' },
   cards:     { min: 10, icon: 'cards', fr: 'Cartes', es: 'Tarjetas', subFr: 'Révisions du jour + 10 nouvelles', subEs: 'Repaso del día + 10 nuevas', go: 'cards' },
   drill:     { min: 5, icon: 'bolt', fr: 'Drill verbes', es: 'Verbos en voz alta', subFr: '5 phrases dans le temps du mois', subEs: '5 frases en el tiempo del mes', go: 'drill' },
   listen:    { min: 15, icon: 'head', fr: 'Écoute libre', es: 'Escucha libre', subFr: 'Podcast ou série en VO, sans sous-titres', subEs: 'Pódcast o serie en VO, sin subtítulos' },

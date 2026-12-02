@@ -598,3 +598,39 @@ audio { width: 100%; height: 36px; }
 @media (min-width: 960px) {
   body[data-tab="learn"] .app > section { max-width: 820px; }
 }
+
+/* =========================================================
+   Interface simplifiée
+   ========================================================= */
+/* En-têtes fins hors accueil, explications cachées derrière « i » */
+.hero.small { min-height: 0; padding-bottom: 46px; }
+.hero.small .topbar { margin-bottom: 26px; }
+.hero.small h1 { font-size: 34px; margin-bottom: 6px; }
+.hero.small .lead { display: none; }
+.hint { display: none; }
+body.hints .hint, body.hints .hero.small .lead { display: block; }
+.top-btn { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.92); color: #141414; display: grid; place-items: center; font-weight: 800; font-family: var(--serif); font-size: 16px; font-style: italic; }
+.top-btn svg { width: 17px; height: 17px; }
+.top-btn.on { background: var(--sage); color: var(--sage-ink); }
+
+/* Accueil */
+.status-line { display: flex; flex-wrap: wrap; gap: 6px; }
+.sl { background: rgba(255,255,255,.92); color: #141414; border-radius: 999px; padding: 7px 12px; font-weight: 700; font-size: 13px; }
+.sl.on { background: #FDEBD6; color: #B35A0E; }
+.today-sheet h2 { font-size: 24px; }
+.t-group { margin: 18px 2px 2px; font-size: 12.5px; font-weight: 700; color: var(--ink2); text-transform: uppercase; letter-spacing: .04em; }
+.today-sheet .tasks .task:first-child { border-top: 0; }
+.cta { margin-top: 18px; padding: 16px; font-size: 15.5px; background: var(--ink); }
+.cta svg { width: 15px; height: 15px; }
+.link-btn { display: block; margin: 12px auto 0; font-size: 13px; color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; }
+.bonus summary { cursor: pointer; }
+.bonus .chev { width: 14px; height: 14px; vertical-align: -2px; transition: transform .2s; }
+.bonus details[open] .chev { transform: rotate(90deg); }
+.bonus-body { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.bonus-body .block, .bonus-item { margin: 0; padding: 14px; border-radius: 18px; background: var(--soft); border: 0; }
+.bonus-body .teaser { margin-top: 0; }
+@media (min-width: 960px) {
+  body[data-tab="today"] .app > section, body[data-tab="today"] .app > header { max-width: 820px; }
+  .hero.small { padding-bottom: 56px; }
+  .hero.small h1 { font-size: 40px; }
+}

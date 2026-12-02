@@ -128,10 +128,11 @@ const chatS = () => (S.chat ||= { mode: 'mes', msgs: [] });
 let chatBusy = false, chatLive = '', handsFree = false;
 function vChat() {
   const L = langStage() >= 2, ch = chatS();
-  const head = hero('img/m3.jpg', `${topbar(`<span class="chip-white">${hasKey() ? (AI_MODELS[aiS().model]?.label.split(' ·')[0] || '') : 'IA'}</span>`)}<div><h1>${L ? 'Hablar' : 'Parler'}</h1><p class="lead">${L ? 'Conversación con Claude, por voz o por escrito. La corrección llega al final.' : 'Conversation avec Claude, à la voix ou par écrit. La correction arrive à la fin.'}</p></div>`, 'small');
-  if (!hasKey()) return head + `<section class="sheet">${noKeyCard()}</section>`;
+  const head = hero('img/m3.jpg', `${topbar(`<span class="chip-white">${hasKey() ? (AI_MODELS[aiS().model]?.label.split(' ·')[0] || '') : 'IA'}</span>`)}<div><h1>${groupLabel()}</h1><p class="lead">${L ? 'Conversación con Claude, por voz o por escrito. La corrección llega al final.' : 'Conversation avec Claude, à la voix ou par écrit. La correction arrive à la fin.'}</p></div>`, 'small');
+  if (!hasKey()) return head + `<section class="sheet">${groupSeg()}${noKeyCard()}</section>`;
   const msgs = ch.msgs.filter(x => !x.hidden);
   return head + `<section class="sheet">
+    ${groupSeg()}
     <div class="chips" style="margin-bottom:14px">${Object.entries(CHAT_MODES).map(([k, v]) => `<button class="chip ${ch.mode === k ? 'on' : ''}" data-a="chatMode" data-v="${k}">${L ? v.es : v.fr}</button>`).join('')}</div>
     <div id="chatList" class="chat">
       ${msgs.length ? msgs.map((x, i) => `<div class="bubble ${x.role === 'user' ? 'me' : 'ai'} tr" data-lang="es">${esc(x.content)}${x.role === 'assistant' ? `<button class="bub-speak" data-a="speak" data-v="${esc(x.content)}" aria-label="Écouter">${I.speak}</button>` : ''}</div>`).join('')
